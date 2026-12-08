@@ -1,0 +1,2871 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#09090B" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>CifraPalco Studio — Cifras, Harmonia & Palco PWA</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fontes: Inter (UI), JetBrains Mono (Cifras alinhadas), Fraunces (Títulos) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- PDF.js (Leitura de PDF client-side) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <!-- Tesseract.js (OCR de Imagem client-side) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- PeerJS (WebRTC P2P sem servidor para Roda & Palco) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <!-- QRCode.js (Geração de QR Code para Roda ao Vivo) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       1. SISTEMA DE TEMAS VISUAIS ("PALCO", "CADERNO", "VIOLA & MADEIRA")
+       ========================================================================== */
+    :root, [data-theme="palco"] {
+      --bg-primary: #09090B;
+      --bg-secondary: #121216;
+      --bg-card: #18181F;
+      --bg-elevated: #22222B;
+      --border-color: #2B2B36;
+      --text-primary: #F4F4F5;
+      --text-secondary: #A1A1AA;
+      --text-muted: #71717A;
+      --chord-color: #F59E0B;
+      --chord-bg: rgba(245, 158, 11, 0.14);
+      --chord-hover: rgba(245, 158, 11, 0.28);
+      --accent-primary: #F59E0B;
+      --accent-contrast: #09090B;
+      --degree-color: #38BDF8;
+      --degree-bg: rgba(56, 189, 248, 0.14);
+      --shadow-card: 0 10px 30px -10px rgba(0, 0, 0, 0.75);
+    }
+
+    [data-theme="caderno"] {
+      --bg-primary: #FAF8F5;
+      --bg-secondary: #F2EFE9;
+      --bg-card: #FFFFFF;
+      --bg-elevated: #EAE5DC;
+      --border-color: #DED7CA;
+      --text-primary: #1C1917;
+      --text-secondary: #57534E;
+      --text-muted: #78716C;
+      --chord-color: #1D4ED8;
+      --chord-bg: rgba(29, 78, 216, 0.10);
+      --chord-hover: rgba(29, 78, 216, 0.22);
+      --accent-primary: #1D4ED8;
+      --accent-contrast: #FFFFFF;
+      --degree-color: #0F766E;
+      --degree-bg: rgba(15, 118, 110, 0.12);
+      --shadow-card: 0 10px 25px -10px rgba(28, 25, 23, 0.12);
+    }
+
+    [data-theme="viola"] {
+      --bg-primary: #1C130E;
+      --bg-secondary: #261A13;
+      --bg-card: #302118;
+      --bg-elevated: #3D2B20;
+      --border-color: #4F3829;
+      --text-primary: #F5EFE6;
+      --text-secondary: #D6C7B2;
+      --text-muted: #A69279;
+      --chord-color: #EAB308;
+      --chord-bg: rgba(234, 179, 8, 0.16);
+      --chord-hover: rgba(234, 179, 8, 0.30);
+      --accent-primary: #D97706;
+      --accent-contrast: #FFFBEB;
+      --degree-color: #FDBA74;
+      --degree-bg: rgba(253, 186, 116, 0.16);
+      --shadow-card: 0 10px 30px -10px rgba(15, 9, 5, 0.78);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      transition: background-color 0.25s ease, color 0.25s ease;
+      overflow-x: hidden;
+    }
+
+    .font-display { font-family: 'Fraunces', serif; }
+    .font-cifra { font-family: 'JetBrains Mono', monospace; }
+
+    .surface-secondary { background-color: var(--bg-secondary); border-color: var(--border-color); }
+    .surface-card { background-color: var(--bg-card); border-color: var(--border-color); box-shadow: var(--shadow-card); }
+    .surface-elevated { background-color: var(--bg-elevated); border-color: var(--border-color); }
+
+    .text-main { color: var(--text-primary); }
+    .text-sub { color: var(--text-secondary); }
+    .text-dim { color: var(--text-muted); }
+    .border-theme { border-color: var(--border-color); }
+
+    .btn-accent {
+      background-color: var(--accent-primary);
+      color: var(--accent-contrast);
+      font-weight: 600;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn-accent:hover { opacity: 0.92; }
+    .btn-accent:active { transform: scale(0.97); }
+
+    /* Estilo dos Acordes Clicáveis */
+    .chord-token {
+      color: var(--chord-color);
+      background-color: var(--chord-bg);
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: inline-block;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .chord-token:hover {
+      background-color: var(--chord-hover);
+      transform: translateY(-1px);
+    }
+
+    /* Estilo dos Graus Romanos (Raio-X Harmônico) */
+    .degree-token {
+      color: var(--degree-color);
+      background-color: var(--degree-bg);
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: inline-block;
+      border: 1px dashed currentColor;
+      transition: all 0.15s ease;
+    }
+
+    /* Bloco de Cifra Alinhado */
+    .cifra-sheet {
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1.65;
+      white-space: pre;
+      overflow-x: auto;
+      padding-bottom: 1rem;
+    }
+
+    .cifra-line-chords { min-height: 1.45em; }
+    .cifra-line-lyrics { color: var(--text-primary); margin-bottom: 0.35em; }
+
+    .cifra-section-tag {
+      display: inline-block;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background-color: var(--bg-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      margin: 0.85rem 0 0.35rem 0;
+    }
+
+    /* Modo Editor Interativo (Clique na sílaba/palavra) */
+    .editable-char {
+      cursor: pointer;
+      border-radius: 3px;
+      transition: background-color 0.12s;
+    }
+    .editable-char:hover {
+      background-color: var(--chord-hover);
+      outline: 1px dashed var(--chord-color);
+    }
+
+    /* Braço de Escala Interativo */
+    .fret-note-dot {
+      transition: transform 0.12s ease, filter 0.15s ease;
+      cursor: pointer;
+    }
+    .fret-note-dot:hover {
+      transform: scale(1.18);
+      filter: brightness(1.15);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 999px; }
+
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+    .animate-pulse-soft { animation: pulseSoft 1.8s infinite; }
+  </style>
+</head>
+<body data-theme="palco" class="min-h-screen flex flex-col">
+
+  <!-- ==========================================================================
+       CABEÇALHO SUPERIOR (MARCA + RODA P2P + TEMAS + PERFIL LOCAL)
+       ========================================================================== -->
+  <header class="sticky top-0 z-30 surface-secondary border-b backdrop-blur-md bg-opacity-95">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- Marca -->
+      <div class="flex items-center gap-2 cursor-pointer" onclick="switchView('reader')">
+        <div class="w-9 h-9 rounded-xl btn-accent flex items-center justify-center shadow-md shrink-0">
+          <i data-lucide="music" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-display font-bold text-base sm:text-lg tracking-tight leading-none">CifraPalco</span>
+            <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded surface-elevated border border-theme text-sub">Studio</span>
+          </div>
+          <p class="text-[11px] text-dim hidden md:block">Harmonia, Viola & Palco PWA</p>
+        </div>
+      </div>
+
+      <!-- Ações Centrais: Roda Ao Vivo P2P + Seletor de Temas -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <!-- Botão Modo Roda & Palco P2P -->
+        <button onclick="openRodaModal()" id="btn-roda-header" class="px-2.5 py-1.5 rounded-xl surface-card border border-theme text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition" title="Sincronizar tela ao vivo com outros músicos">
+          <span id="roda-status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+          <i data-lucide="radio" class="w-3.5 h-3.5" style="color: var(--chord-color);"></i>
+          <span class="hidden sm:inline">Roda Ao Vivo</span>
+        </button>
+
+        <!-- Seletor de 3 Temas Visuais -->
+        <div class="flex items-center surface-card border border-theme rounded-xl p-1 gap-0.5 sm:gap-1" title="Trocar Tema Visual">
+          <button onclick="setTheme('palco')" id="theme-btn-palco" class="theme-btn px-2 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition" title="Modo Palco (Escuro Alto Contraste)">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="hidden lg:inline">Palco</span>
+          </button>
+          <button onclick="setTheme('caderno')" id="theme-btn-caderno" class="theme-btn px-2 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition" title="Modo Caderno (Papel Claro)">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>
+            <span class="hidden lg:inline">Caderno</span>
+          </button>
+          <button onclick="setTheme('viola')" id="theme-btn-viola" class="theme-btn px-2 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition" title="Modo Viola & Madeira">
+            <span class="w-2.5 h-2.5 rounded-full bg-yellow-500 inline-block"></span>
+            <span class="hidden lg:inline">Viola</span>
+          </button>
+        </div>
+
+        <!-- Perfil do Músico (Local) -->
+        <button onclick="openProfileModal(true)" id="header-profile-btn" class="flex items-center gap-1.5 surface-card border border-theme hover:opacity-90 rounded-full pl-1 pr-2.5 py-1 transition">
+          <div id="header-avatar" class="w-7 h-7 rounded-full surface-elevated flex items-center justify-center overflow-hidden text-xs font-bold">
+            <i data-lucide="user" class="w-4 h-4 text-sub"></i>
+          </div>
+          <span id="header-username" class="text-xs font-medium max-w-[75px] sm:max-w-[120px] truncate">Criar Perfil</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de Navegação Secundária (Abas Principais) -->
+    <nav class="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto border-t border-theme">
+      <button onclick="switchView('reader')" id="nav-reader" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition">
+        <i data-lucide="book-open" class="w-4 h-4"></i> Leitor & Palco
+      </button>
+      <button onclick="switchView('editor')" id="nav-editor" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition">
+        <i data-lucide="pen-tool" class="w-4 h-4"></i> Cole & Cifre
+      </button>
+      <button onclick="switchView('ocr')" id="nav-ocr" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition">
+        <i data-lucide="scan-text" class="w-4 h-4"></i> Importar PDF / Foto
+      </button>
+      <button onclick="switchView('repertoire')" id="nav-repertoire" class="nav-tab px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition">
+        <i data-lucide="library" class="w-4 h-4"></i> Repertório (<span id="song-count-badge">3</span>)
+      </button>
+    </nav>
+  </header>
+
+  <!-- ==========================================================================
+       ÁREA PRINCIPAL DE CONTEÚDO
+       ========================================================================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 pb-28">
+
+    <!-- ========================================================================
+         1. VIEW: LEITOR DE CIFRAS & FERRAMENTAS MUSICAIS EXCLUSIVAS
+         ======================================================================== -->
+    <section id="view-reader" class="space-y-4">
+      <!-- Cabeçalho da Música Atual -->
+      <div class="surface-card border border-theme rounded-2xl p-4 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span id="song-badge-style" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full surface-elevated text-sub border border-theme">Moda de Viola</span>
+              <span id="song-badge-tuning" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full surface-elevated text-dim">Afinação Padrão / Cebolão E</span>
+            </div>
+            <h1 id="song-title" class="font-display text-2xl sm:text-3xl font-bold tracking-tight">Saudade da Minha Terra</h1>
+            <p id="song-artist" class="text-sm sm:text-base text-sub font-medium">Goiá & Belmonte</p>
+          </div>
+
+          <!-- Ações Rápidas da Música + Ferramentas Exclusivas -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Toggle Raio-X Harmônico (Graus Romanos) -->
+            <button onclick="toggleRomanDegrees()" id="btn-toggle-degrees" class="px-3 py-2 rounded-xl surface-elevated border border-theme text-xs font-bold flex items-center gap-1.5 transition" title="Alternar cifras para Graus Romanos (I - IV - V7)">
+              <i data-lucide="sigma" class="w-3.5 h-3.5" style="color: var(--degree-color);"></i>
+              <span>Graus (I-IV-V)</span>
+            </button>
+
+            <!-- Toggle Mapa de Escala no Braço -->
+            <button onclick="toggleFretboardPanel()" id="btn-toggle-fretboard" class="px-3 py-2 rounded-xl surface-elevated border border-theme text-xs font-bold flex items-center gap-1.5 transition" title="Abrir Mapa de Escala e Ponteio no Braço">
+              <i data-lucide="grid" class="w-3.5 h-3.5" style="color: var(--chord-color);"></i>
+              <span>Escala no Braço</span>
+            </button>
+
+            <!-- Detector de Tom pelo Microfone -->
+            <button onclick="openPitchDetectorModal()" class="px-3 py-2 rounded-xl surface-elevated border border-theme text-xs font-bold flex items-center gap-1.5 transition" title="Detectar tom pela voz ou instrumento no microfone">
+              <i data-lucide="mic" class="w-3.5 h-3.5 text-rose-400"></i>
+              <span>Tom da Voz</span>
+            </button>
+
+            <button onclick="editCurrentSong()" class="px-3 py-2 rounded-xl surface-elevated border border-theme text-xs font-semibold flex items-center gap-1.5 hover:opacity-85 transition">
+              <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Editar
+            </button>
+            <button onclick="toggleFavoriteCurrent()" id="btn-fav-song" class="px-3 py-2 rounded-xl surface-elevated border border-theme text-xs font-semibold flex items-center gap-1.5 hover:opacity-85 transition">
+              <i data-lucide="heart" class="w-3.5 h-3.5"></i> Favoritar
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra de Ferramentas Harmônicas (Tom, Capotraste, Instrumento, Fonte) -->
+        <div class="mt-5 pt-4 border-t border-theme grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          
+          <!-- Controle de Tom -->
+          <div class="surface-secondary border border-theme rounded-xl p-2.5 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] uppercase font-bold text-dim block">Tom Atual (Orig: <span id="original-key-label">E</span>)</span>
+              <select id="key-selector" onchange="setTargetKey(this.value)" class="bg-transparent font-cifra font-bold text-base focus:outline-none cursor-pointer" style="color: var(--chord-color);">
+              </select>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="transposeBy(-1)" class="w-8 h-8 rounded-lg surface-card border border-theme font-bold text-sm hover:opacity-80 flex items-center justify-center" title="Baixar meio tom (-1/2)">-½</button>
+              <button onclick="transposeBy(1)" class="w-8 h-8 rounded-lg surface-card border border-theme font-bold text-sm hover:opacity-80 flex items-center justify-center" title="Subir meio tom (+1/2)">+½</button>
+            </div>
+          </div>
+
+          <!-- Capotraste Virtual (0 a 9) -->
+          <div class="surface-secondary border border-theme rounded-xl p-2.5 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] uppercase font-bold text-dim block">Capotraste</span>
+              <span id="capo-status" class="text-xs font-semibold text-main">Sem capo (Casa 0)</span>
+            </div>
+            <select id="capo-selector" onchange="setCapo(parseInt(this.value))" class="surface-card border border-theme rounded-lg px-2 py-1.5 text-xs font-bold focus:outline-none">
+              <option value="0">Casa 0</option>
+              <option value="1">1ª Casa</option>
+              <option value="2">2ª Casa</option>
+              <option value="3">3ª Casa</option>
+              <option value="4">4ª Casa</option>
+              <option value="5">5ª Casa</option>
+              <option value="6">6ª Casa</option>
+              <option value="7">7ª Casa</option>
+              <option value="8">8ª Casa</option>
+              <option value="9">9ª Casa</option>
+              <option value="10">10ª Casa</option>
+              <option value="11">11ª Casa</option>
+              <option value="12">12ª Casa</option>
+            </select>
+          </div>
+
+          <!-- Instrumento para Diagramas & Escala -->
+          <div class="surface-secondary border border-theme rounded-xl p-2.5 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] uppercase font-bold text-dim block">Instrumento</span>
+              <span class="text-xs font-semibold text-main">Acordes & Escala</span>
+            </div>
+            <select id="instrument-selector" onchange="setInstrument(this.value)" class="surface-card border border-theme rounded-lg px-2 py-1.5 text-xs font-bold focus:outline-none">
+              <option value="violao">Violão (6c)</option>
+              <option value="viola">Viola (Cebolão E)</option>
+              <option value="ukulele">Ukulele (4c)</option>
+            </select>
+          </div>
+
+          <!-- Tamanho da Fonte -->
+          <div class="surface-secondary border border-theme rounded-xl p-2.5 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] uppercase font-bold text-dim block">Tamanho Letra</span>
+              <span id="font-size-label" class="text-xs font-semibold text-main">15px</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="changeFontSize(-1)" class="w-8 h-8 rounded-lg surface-card border border-theme font-bold text-xs hover:opacity-80">A-</button>
+              <button onclick="changeFontSize(1)" class="w-8 h-8 rounded-lg surface-card border border-theme font-bold text-sm hover:opacity-80">A+</button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Barra de Acordes Únicos da Música -->
+        <div class="mt-4 pt-3 border-t border-theme flex items-center gap-2 overflow-x-auto pb-1">
+          <span class="text-xs font-semibold text-dim whitespace-nowrap flex items-center gap-1">
+            <i data-lucide="guitar" class="w-3.5 h-3.5"></i> Acordes na música:
+          </span>
+          <div id="song-chords-bar" class="flex items-center gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- ======================================================================
+           PAINEL EXPANSÍVEL 1: RAIO-X HARMÔNICO & SUGESTÕES DE REARMONIZAÇÃO
+           ====================================================================== -->
+      <div id="harmonic-xray-panel" class="hidden surface-card border border-theme rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase" style="background: var(--degree-bg); color: var(--degree-color);">Raio-X Harmônico Ativo</span>
+            <h3 class="font-bold text-sm sm:text-base">Análise Funcional & Rearmonização no Tom <span id="xray-key-label" class="font-cifra">E</span></h3>
+          </div>
+          <button onclick="toggleRomanDegrees()" class="text-xs text-sub hover:text-main underline self-start sm:self-auto">Voltar para Cifras</button>
+        </div>
+
+        <p class="text-xs text-sub">
+          Os acordes da música foram convertidos para <strong>Graus Romanos</strong>. Clique nas sugestões abaixo para ouvir preparações e baixos de passagem que enriquecem a harmonia:
+        </p>
+
+        <div id="reharmonization-suggestions" class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <!-- Sugestões dinâmicas geradas conforme o tom atual -->
+        </div>
+      </div>
+
+      <!-- ======================================================================
+           PAINEL EXPANSÍVEL 2: MAPA DE ESCALA & PONTEIO NO BRAÇO (12 CASAS)
+           ====================================================================== -->
+      <div id="fretboard-scale-panel" class="hidden surface-card border border-theme rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+              <i data-lucide="music-2" class="w-4 h-4" style="color: var(--chord-color);"></i>
+              Mapa de Escala & Ponteio — Tom <span id="scale-key-label" class="font-cifra" style="color: var(--chord-color);">E</span>
+            </h3>
+            <p class="text-xs text-sub">Toque em qualquer nota no braço para ouvir. Ideal para solos, introduções e terças duetadas.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="scale-type-selector" onchange="renderFretboardScale()" class="surface-secondary border border-theme rounded-xl px-2.5 py-1.5 text-xs font-bold focus:outline-none">
+              <option value="major">Escala Maior Natural</option>
+              <option value="minor">Escala Menor Natural</option>
+              <option value="pentatonic">Pentatônica Maior</option>
+              <option value="mixolydian">Mixolídio (Sertanejo/Baião)</option>
+            </select>
+            <button onclick="toggleFretboardPanel()" class="p-1.5 rounded-lg surface-elevated text-sub hover:text-main">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Legenda de Graus no Braço -->
+        <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full inline-block" style="background: var(--chord-color);"></span> Tônica (T)</span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-emerald-500 inline-block"></span> Terça (3ª - Dueto)</span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-sky-500 inline-block"></span> Quinta (5ª)</span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full surface-elevated border border-theme inline-block"></span> Notas da Escala</span>
+        </div>
+
+        <!-- Container SVG Horizontal do Braço (0 a 12 casas) -->
+        <div id="fretboard-svg-wrapper" class="overflow-x-auto pb-2 surface-secondary border border-theme rounded-xl p-3">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+
+      <!-- ======================================================================
+           CONTAINER PRINCIPAL DA CIFRA (MODO SOLO OU MODO SPLIT-SCREEN RODA P2P)
+           ====================================================================== -->
+      <div id="reader-split-grid" class="grid grid-cols-1 gap-4">
+        <!-- Folha Principal da Cifra -->
+        <div class="surface-card border border-theme rounded-2xl p-4 sm:p-7 relative">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-theme">
+            <span class="text-xs text-dim flex items-center gap-1.5">
+              <i data-lucide="info" class="w-3.5 h-3.5"></i> Toque em qualquer acorde (inclusive na [Intro]) para ver diagrama e ouvir o som.
+            </span>
+            <button onclick="copyFormattedCifra()" class="text-xs font-semibold text-sub hover:text-main flex items-center gap-1">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar Texto
+            </button>
+          </div>
+
+          <div id="cifra-render-container" class="cifra-sheet text-[15px]">
+            <!-- Renderizado dinamicamente -->
+          </div>
+        </div>
+
+        <!-- Tela Espelhada do Seguidor (Ativada pelo Modo Teste Split-Screen da Roda P2P) -->
+        <div id="follower-mirror-card" class="hidden surface-card border-2 rounded-2xl p-4 sm:p-6 relative" style="border-color: var(--chord-color);">
+          <div class="flex items-center justify-between mb-3 pb-2 border-b border-theme">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--chord-color);">Tela do Seguidor (Roda P2P Sincronizada)</span>
+            </div>
+            <button onclick="toggleSplitScreenFollower(false)" class="text-xs text-dim hover:text-main">Fechar Espelho</button>
+          </div>
+          <div class="mb-3 p-2.5 rounded-xl surface-secondary border border-theme flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>Música: <strong id="mirror-song-title">Saudade da Minha Terra</strong></span>
+            <span>Tom: <strong id="mirror-key" class="font-cifra" style="color: var(--chord-color);">E</strong></span>
+            <span>Capo: <strong id="mirror-capo">0</strong></span>
+          </div>
+          <div id="mirror-cifra-container" class="cifra-sheet text-[13px] max-h-[480px] overflow-y-auto">
+            <!-- Espelho em tempo real -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         2. VIEW: EDITOR "COLE & CIFRE" (INTERATIVO POR SÍLABA/PALAVRA)
+         ======================================================================== -->
+    <section id="view-editor" class="hidden space-y-4">
+      <div class="surface-card border border-theme rounded-2xl p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display text-xl sm:text-2xl font-bold">Estúdio Cole & Cifre</h2>
+            <p class="text-xs sm:text-sm text-sub">Cole sua letra pura ou cifrada e clique sobre qualquer sílaba para encaixar os acordes do campo harmônico.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="clearEditor()" class="px-3 py-2 rounded-xl surface-elevated border border-theme text-xs font-semibold">Limpar</button>
+            <button onclick="saveFromEditor()" class="px-4 py-2 rounded-xl btn-accent text-xs sm:text-sm flex items-center gap-1.5 shadow">
+              <i data-lucide="save" class="w-4 h-4"></i> Salvar no Repertório
+            </button>
+          </div>
+        </div>
+
+        <!-- Metadados da Nova Música -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4">
+          <div class="sm:col-span-2">
+            <label class="text-[11px] font-bold uppercase text-dim block mb-1">Título da Música *</label>
+            <input type="text" id="ed-title" placeholder="Ex: Chico Mineiro" class="w-full px-3 py-2 rounded-xl surface-secondary border border-theme text-sm focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold uppercase text-dim block mb-1">Artista / Compositor</label>
+            <input type="text" id="ed-artist" placeholder="Ex: Tonico & Tinoco" class="w-full px-3 py-2 rounded-xl surface-secondary border border-theme text-sm focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold uppercase text-dim block mb-1">Tom Principal</label>
+            <select id="ed-key" onchange="updateEditorHarmonicField()" class="w-full px-3 py-2 rounded-xl surface-secondary border border-theme text-sm font-cifra font-bold focus:outline-none" style="color: var(--chord-color);">
+            </select>
+          </div>
+        </div>
+
+        <!-- Sugestões do Campo Harmônico do Tom Selecionado -->
+        <div class="surface-secondary border border-theme rounded-xl p-3 mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-bold text-sub flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5" style="color: var(--chord-color);"></i>
+              Campo Harmônico Sugerido (Tom <span id="ed-harmonic-title">E</span>):
+            </span>
+            <span class="text-[11px] text-dim">Disponível ao clicar nas sílabas abaixo</span>
+          </div>
+          <div id="ed-harmonic-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Alternar entre Entrada de Letra Pura e Grade Interativa de Cifragem -->
+        <div class="flex items-center gap-2 mb-3">
+          <button onclick="setEditorStep('raw')" id="ed-tab-raw" class="px-3 py-1.5 rounded-lg text-xs font-bold btn-accent">1. Colar / Editar Texto Bruto</button>
+          <button onclick="setEditorStep('interactive')" id="ed-tab-interactive" class="px-3 py-1.5 rounded-lg text-xs font-bold surface-elevated border border-theme">2. Modo Clique-Acorde (Visual)</button>
+        </div>
+
+        <!-- Passo 1: Textarea para colar letra ou cifra -->
+        <div id="ed-step-raw">
+          <textarea id="ed-raw-text" rows="11" placeholder="Cole aqui a letra pura da música (ou uma cifra já pronta)&#10;&#10;Exemplo:&#10;[Intro] E  B7  E&#10;&#10;Fizemos a última viagem&#10;Foi lá pro sertão de Goiás..." class="w-full p-4 rounded-xl surface-secondary border border-theme font-cifra text-sm leading-relaxed focus:outline-none"></textarea>
+          <div class="mt-2 flex justify-end">
+            <button onclick="setEditorStep('interactive')" class="px-4 py-2 rounded-xl surface-elevated border border-theme text-xs font-bold flex items-center gap-1.5 hover:opacity-90">
+              Avançar para Cifrar Clicando nas Sílabas <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Passo 2: Grade Interativa onde cada caractere/palavra é clicável -->
+        <div id="ed-step-interactive" class="hidden">
+          <div class="p-4 rounded-xl surface-secondary border border-theme overflow-x-auto">
+            <p class="text-xs text-sub mb-3 pb-2 border-b border-theme">
+              💡 <strong>Dica:</strong> Toque em qualquer letra ou espaço acima da palavra para posicionar o acorde exatamente na sílaba da troca! Toque em um acorde já colocado para removê-lo.
+            </p>
+            <div id="ed-interactive-canvas" class="font-cifra text-sm sm:text-base whitespace-pre leading-relaxed select-none"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         3. VIEW: IMPORTAR & DIGITALIZAR PDF OU IMAGEM (OCR MUSICAL)
+         ======================================================================== -->
+    <section id="view-ocr" class="hidden space-y-4">
+      <div class="surface-card border border-theme rounded-2xl p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="max-w-2xl">
+            <h2 class="font-display text-xl sm:text-2xl font-bold">Digitalizador de PDF & Fotos de Cifras</h2>
+            <p class="text-xs sm:text-sm text-sub mt-1">
+              Envie um arquivo <strong>PDF</strong> ou foto de caderno/pasta (<strong>JPG, PNG</strong>). Nosso reconhecedor local identifica automaticamente acordes e letras preservando o alinhamento.
+            </p>
+          </div>
+          <button onclick="loadSampleOcrDemo()" class="px-3.5 py-2 rounded-xl surface-elevated border border-theme text-xs font-bold flex items-center gap-1.5 self-start hover:opacity-90">
+            <i data-lucide="wand-2" class="w-3.5 h-3.5" style="color: var(--chord-color);"></i> Testar Exemplo Digitalizado
+          </button>
+        </div>
+
+        <!-- Área de Upload -->
+        <div class="mt-5 border-2 border-dashed border-theme rounded-2xl p-6 sm:p-10 text-center surface-secondary hover:opacity-95 transition cursor-pointer" onclick="document.getElementById('ocr-file-input').click()">
+          <input type="file" id="ocr-file-input" accept=".pdf,image/*" class="hidden" onchange="handleOcrFileUpload(event)" />
+          <div class="w-14 h-14 rounded-2xl btn-accent mx-auto flex items-center justify-center mb-3 shadow-md">
+            <i data-lucide="file-up" class="w-7 h-7"></i>
+          </div>
+          <h3 class="font-bold text-base sm:text-lg">Toque para selecionar PDF ou Imagem</h3>
+          <p class="text-xs text-dim mt-1">Processamento 100% privado direto no seu navegador (sem envio para servidores)</p>
+          <div class="mt-4 flex flex-wrap justify-center gap-2">
+            <span class="px-2.5 py-1 rounded-lg surface-card border border-theme text-[11px] font-medium">📄 Arquivos .PDF (Coordenadas X/Y)</span>
+            <span class="px-2.5 py-1 rounded-lg surface-card border border-theme text-[11px] font-medium">📷 Fotos .JPG / .PNG (OCR Tesseract)</span>
+          </div>
+        </div>
+
+        <!-- Barra de Progresso do OCR / PDF -->
+        <div id="ocr-progress-box" class="hidden mt-4 p-4 rounded-xl surface-secondary border border-theme">
+          <div class="flex items-center justify-between text-xs font-bold mb-2">
+            <span id="ocr-status-text" class="flex items-center gap-2">
+              <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Analisando documento musical...
+            </span>
+            <span id="ocr-percent-text">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full surface-elevated overflow-hidden">
+            <div id="ocr-progress-bar" class="h-full transition-all duration-200" style="width: 0%; background-color: var(--accent-primary);"></div>
+          </div>
+        </div>
+
+        <!-- Resultado Extraído para Conferência -->
+        <div id="ocr-result-box" class="hidden mt-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 class="font-bold text-sm flex items-center gap-1.5 text-emerald-400">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i> Cifra Digitalizada com Sucesso!
+              </h4>
+              <p class="text-xs text-dim">Revise o texto abaixo se necessário e abra no Leitor com transposição de tom.</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="sendOcrToEditor()" class="px-3 py-2 rounded-xl surface-elevated border border-theme text-xs font-bold">Ajustar no Editor</button>
+              <button onclick="openOcrDirectlyInReader()" class="px-4 py-2 rounded-xl btn-accent text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i> Abrir no Palco & Salvar
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input type="text" id="ocr-song-title" placeholder="Título da Música" class="px-3 py-2 rounded-xl surface-secondary border border-theme text-sm font-semibold" />
+            <input type="text" id="ocr-song-artist" placeholder="Artista" class="px-3 py-2 rounded-xl surface-secondary border border-theme text-sm" />
+            <select id="ocr-song-key" class="px-3 py-2 rounded-xl surface-secondary border border-theme text-sm font-cifra font-bold" style="color: var(--chord-color);"></select>
+          </div>
+
+          <textarea id="ocr-extracted-text" rows="10" class="w-full p-4 rounded-xl surface-secondary border border-theme font-cifra text-xs sm:text-sm leading-relaxed"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         4. VIEW: MEU REPERTÓRIO & SETLISTS
+         ======================================================================== -->
+    <section id="view-repertoire" class="hidden space-y-4">
+      <div class="surface-card border border-theme rounded-2xl p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display text-xl sm:text-2xl font-bold">Meu Repertório & Setlist</h2>
+            <p class="text-xs sm:text-sm text-sub">Suas cifras ficam salvas offline no navegador. Exporte um backup portátil a qualquer momento.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportBackupJSON()" class="px-3 py-2 rounded-xl surface-elevated border border-theme text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar Backup
+            </button>
+            <button onclick="document.getElementById('import-json-input').click()" class="px-3 py-2 rounded-xl surface-elevated border border-theme text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restaurar
+            </button>
+            <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+          </div>
+        </div>
+
+        <!-- Busca Rápida -->
+        <div class="relative mb-4">
+          <i data-lucide="search" class="w-4 h-4 text-dim absolute left-3.5 top-3"></i>
+          <input type="text" id="repertoire-search" oninput="renderRepertoireList()" placeholder="Buscar por título, artista ou tom..." class="w-full pl-10 pr-4 py-2.5 rounded-xl surface-secondary border border-theme text-sm focus:outline-none" />
+        </div>
+
+        <div id="repertoire-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==========================================================================
+       BARRA FLUTUANTE DE PALCO (AUTO-SCROLL + WAKE LOCK + PRÓXIMA MÚSICA)
+       ========================================================================== -->
+  <div id="stage-floating-bar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 surface-card border border-theme rounded-2xl px-3.5 py-2 shadow-2xl flex items-center gap-2.5 backdrop-blur-md max-w-[95vw]">
+    <button onclick="toggleAutoScroll()" id="btn-autoscroll" class="px-3 py-2 rounded-xl btn-accent text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
+      <i data-lucide="play" id="autoscroll-icon" class="w-3.5 h-3.5"></i>
+      <span id="autoscroll-label">Rolar Cifra</span>
+    </button>
+
+    <div class="flex items-center gap-1 border-l border-theme pl-2.5">
+      <span class="text-[11px] text-dim hidden sm:inline">Vel:</span>
+      <button onclick="changeScrollSpeed(-1)" class="w-7 h-7 rounded-lg surface-elevated border border-theme font-bold text-xs">-</button>
+      <span id="scroll-speed-label" class="font-cifra text-xs font-bold w-6 text-center">2x</span>
+      <button onclick="changeScrollSpeed(1)" class="w-7 h-7 rounded-lg surface-elevated border border-theme font-bold text-xs">+</button>
+    </div>
+
+    <button onclick="nextSongInSetlist()" class="px-2.5 py-2 rounded-xl surface-elevated border border-theme text-xs font-semibold flex items-center gap-1 whitespace-nowrap hover:opacity-85" title="Próxima música do repertório">
+      <span class="hidden sm:inline">Próxima</span>
+      <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
+    </button>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 1: DIAGRAMA DO ACORDE + ÁUDIO SINTETIZADO (WEB AUDIO API)
+       ========================================================================== -->
+  <div id="chord-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeChordModal(event)">
+    <div class="surface-card border border-theme w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 space-y-4" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] uppercase font-bold text-dim" id="chord-modal-instrument">Violão (Afinação Padrão)</span>
+          <h3 id="chord-modal-title" class="font-cifra text-3xl font-bold" style="color: var(--chord-color);">E</h3>
+        </div>
+        <button onclick="closeChordModal()" class="w-9 h-9 rounded-full surface-elevated flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Seletor Rápido de Instrumento dentro do Modal -->
+      <div class="grid grid-cols-3 gap-1.5 surface-secondary p-1 rounded-xl border border-theme">
+        <button onclick="setInstrument('violao')" id="modal-inst-violao" class="py-1.5 rounded-lg text-xs font-bold transition">Violão</button>
+        <button onclick="setInstrument('viola')" id="modal-inst-viola" class="py-1.5 rounded-lg text-xs font-bold transition">Viola (E)</button>
+        <button onclick="setInstrument('ukulele')" id="modal-inst-ukulele" class="py-1.5 rounded-lg text-xs font-bold transition">Ukulele</button>
+      </div>
+
+      <!-- SVG do Braço do Instrumento -->
+      <div class="surface-secondary border border-theme rounded-2xl p-4 flex flex-col items-center justify-center">
+        <div id="chord-svg-container" class="w-full flex justify-center"></div>
+        <p id="chord-notes-label" class="text-xs text-sub font-cifra mt-2">Notas: E - G# - B</p>
+      </div>
+
+      <!-- Botão Ouvir Acorde -->
+      <button onclick="playCurrentModalChord()" class="w-full py-3 rounded-xl btn-accent text-sm font-bold flex items-center justify-center gap-2 shadow-lg">
+        <i data-lucide="volume-2" class="w-5 h-5"></i> Ouvir Som do Acorde
+      </button>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 2: DETECTOR DE TOM PELO MICROFONE ("TOM DA VOZ")
+       ========================================================================== -->
+  <div id="pitch-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="closePitchDetectorModal(event)">
+    <div class="surface-card border border-theme w-full max-w-md rounded-3xl p-5 sm:p-6 space-y-4" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400">Afinador & Tom Vocal</span>
+          <h3 class="font-display text-xl font-bold mt-1">Detector de Tom pelo Microfone</h3>
+        </div>
+        <button onclick="closePitchDetectorModal()" class="w-8 h-8 rounded-full surface-elevated flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-sub">
+        Cante uma nota prolongada ("lááá...") ou toque a nota tônica no instrumento. O sistema detecta a frequência fundamental e transpõe a cifra inteira automaticamente.
+      </p>
+
+      <!-- Visor da Nota Detectada -->
+      <div class="surface-secondary border border-theme rounded-2xl p-5 text-center space-y-2">
+        <div id="pitch-note-display" class="font-cifra text-5xl font-bold" style="color: var(--chord-color);">--</div>
+        <div id="pitch-freq-display" class="text-xs text-dim font-cifra">Aguardando captação de áudio...</div>
+        <!-- Medidor visual de estabilidade -->
+        <div class="w-full h-2 rounded-full surface-elevated overflow-hidden mt-2">
+          <div id="pitch-stability-bar" class="h-full transition-all duration-150 bg-emerald-400" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <button onclick="startMicPitchDetection()" id="btn-start-mic" class="flex-1 py-2.5 rounded-xl surface-elevated border border-theme text-xs font-bold flex items-center justify-center gap-1.5">
+          <i data-lucide="mic" class="w-4 h-4 text-rose-400"></i> Ativar Microfone
+        </button>
+        <button onclick="applyDetectedPitchToSong()" id="btn-apply-pitch" disabled class="flex-1 py-2.5 rounded-xl btn-accent text-xs font-bold disabled:opacity-40">
+          Aplicar Tom à Cifra
+        </button>
+      </div>
+
+      <!-- Simulador Rápido caso o iframe bloqueie microfone -->
+      <div class="pt-3 border-t border-theme">
+        <span class="text-[11px] font-bold uppercase text-dim block mb-2">Ou simule uma nota cantada (Teste rápido):</span>
+        <div class="grid grid-cols-6 gap-1.5">
+          <button onclick="simulateVocalNote('C', 261.63)" class="py-1.5 rounded-lg surface-secondary border border-theme font-cifra text-xs font-bold hover:opacity-80">C</button>
+          <button onclick="simulateVocalNote('D', 293.66)" class="py-1.5 rounded-lg surface-secondary border border-theme font-cifra text-xs font-bold hover:opacity-80">D</button>
+          <button onclick="simulateVocalNote('E', 329.63)" class="py-1.5 rounded-lg surface-secondary border border-theme font-cifra text-xs font-bold hover:opacity-80">E</button>
+          <button onclick="simulateVocalNote('G', 392.00)" class="py-1.5 rounded-lg surface-secondary border border-theme font-cifra text-xs font-bold hover:opacity-80">G</button>
+          <button onclick="simulateVocalNote('A', 440.00)" class="py-1.5 rounded-lg surface-secondary border border-theme font-cifra text-xs font-bold hover:opacity-80">A</button>
+          <button onclick="simulateVocalNote('Bb', 466.16)" class="py-1.5 rounded-lg surface-secondary border border-theme font-cifra text-xs font-bold hover:opacity-80">Bb</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 3: MODO "RODA & PALCO" P2P AO VIVO (WEBRTC + SPLIT-SCREEN TESTE)
+       ========================================================================== -->
+  <div id="roda-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeRodaModal(event)">
+    <div class="surface-card border border-theme w-full max-w-lg rounded-3xl p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full btn-accent">WebRTC P2P • Zero Servidor</span>
+          <h3 class="font-display text-xl font-bold mt-1">Modo Roda & Palco Ao Vivo</h3>
+        </div>
+        <button onclick="closeRodaModal()" class="w-8 h-8 rounded-full surface-elevated flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-sub">
+        Conecte os celulares da banda ou roda de viola. Quando o <strong>Mestre</strong> muda o tom, ativa o capotraste, alterna graus ou troca de música, todos os <strong>Seguidores</strong> atualizam na hora!
+      </p>
+
+      <!-- Abas Mestre vs Seguidor -->
+      <div class="grid grid-cols-2 gap-2 surface-secondary p-1 rounded-xl border border-theme">
+        <button onclick="setRodaTab('host')" id="roda-tab-host" class="py-2 rounded-lg text-xs font-bold btn-accent">1. Criar Sala (Mestre)</button>
+        <button onclick="setRodaTab('join')" id="roda-tab-join" class="py-2 rounded-lg text-xs font-bold text-sub">2. Entrar como Seguidor</button>
+      </div>
+
+      <!-- Painel Mestre -->
+      <div id="roda-panel-host" class="space-y-3">
+        <div class="surface-secondary border border-theme rounded-2xl p-4 flex flex-col sm:flex-row items-center gap-4">
+          <div id="roda-qrcode-box" class="bg-white p-2.5 rounded-xl shrink-0"></div>
+          <div class="space-y-1.5 text-center sm:text-left">
+            <span class="text-[11px] uppercase font-bold text-dim block">Código da Sala P2P</span>
+            <div id="roda-room-code" class="font-cifra text-2xl font-bold tracking-wider" style="color: var(--chord-color);">PALCO-842</div>
+            <p class="text-xs text-sub" id="roda-peer-status">Pronto para transmitir alterações em tempo real.</p>
+          </div>
+        </div>
+
+        <!-- Botão de Simulação Split-Screen na mesma tela -->
+        <div class="p-3.5 rounded-2xl surface-elevated border border-theme space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="columns" class="w-4 h-4" style="color: var(--chord-color);"></i>
+              Testar Sincronização Agora (1 Tela):
+            </span>
+          </div>
+          <p class="text-[11px] text-sub">
+            Abre um segundo celular simulado ao lado da sua cifra para você ver o seguidor acompanhando suas mudanças de tom e música ao vivo.
+          </p>
+          <button onclick="toggleSplitScreenFollower(true); closeRodaModal();" class="w-full py-2.5 rounded-xl btn-accent text-xs font-bold">
+            Ativar Modo Teste Split-Screen (Simular Seguidor)
+          </button>
+        </div>
+      </div>
+
+      <!-- Painel Seguidor -->
+      <div id="roda-panel-join" class="hidden space-y-3">
+        <div>
+          <label class="text-[11px] font-bold uppercase text-dim block mb-1">Digite o Código da Sala do Mestre</label>
+          <div class="flex gap-2">
+            <input type="text" id="roda-join-input" placeholder="Ex: PALCO-842" class="flex-1 px-3 py-2.5 rounded-xl surface-secondary border border-theme font-cifra font-bold text-sm uppercase focus:outline-none" />
+            <button onclick="connectAsFollower()" class="px-4 py-2.5 rounded-xl btn-accent text-xs font-bold">Conectar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 4: POPOVER DE ESCOLHA DE ACORDE NO EDITOR INTERATIVO
+       ========================================================================== -->
+  <div id="editor-chord-picker" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeEditorPicker(event)">
+    <div class="surface-card border border-theme w-full max-w-md rounded-2xl p-5 space-y-4" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <div>
+          <h4 class="font-bold text-base">Inserir Acorde na Sílaba</h4>
+          <p class="text-xs text-sub">Linha <span id="picker-line-num">1</span>, Posição <span id="picker-col-num">1</span></p>
+        </div>
+        <button onclick="closeEditorPicker()" class="w-8 h-8 rounded-full surface-elevated flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="flex gap-2">
+        <input type="text" id="picker-custom-input" placeholder="Digite qualquer acorde (ex: F#m7, B7(9), E/G#)" class="flex-1 px-3 py-2 rounded-xl surface-secondary border border-theme font-cifra font-bold text-sm focus:outline-none" />
+        <button onclick="confirmEditorChord(document.getElementById('picker-custom-input').value)" class="px-4 py-2 rounded-xl btn-accent text-xs font-bold">Inserir</button>
+      </div>
+
+      <div>
+        <span class="text-[11px] font-bold uppercase text-dim block mb-2">Acordes do Tom Selecionado</span>
+        <div id="picker-harmonic-grid" class="grid grid-cols-4 gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 5: ONBOARDING / LOGIN LOCAL NA PRIMEIRA AÇÃO (CÂMERA, GALERIA E ÍCONES)
+       ========================================================================== -->
+  <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="surface-card border border-theme w-full max-w-lg rounded-3xl p-5 sm:p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full btn-accent">Perfil Local • Sem Senha</span>
+          <h3 class="font-display text-xl sm:text-2xl font-bold mt-1.5">Crie seu Perfil de Músico</h3>
+          <p class="text-xs text-sub">Seus dados e repertório ficam salvos diretamente neste dispositivo.</p>
+        </div>
+        <button onclick="closeProfileModal()" class="w-8 h-8 rounded-full surface-elevated flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Preview do Avatar Selecionado -->
+      <div class="flex flex-col items-center justify-center py-1">
+        <div id="profile-avatar-preview" class="w-24 h-24 rounded-full surface-elevated border-2 flex items-center justify-center overflow-hidden shadow-lg" style="border-color: var(--accent-primary);"></div>
+        <span class="text-[11px] text-dim mt-2">Escolha como personalizar seu avatar abaixo:</span>
+      </div>
+
+      <!-- Abas de Escolha do Avatar -->
+      <div class="grid grid-cols-3 gap-1.5 surface-secondary p-1 rounded-xl border border-theme">
+        <button onclick="setAvatarTab('icons')" id="av-tab-icons" class="py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Ícones
+        </button>
+        <button onclick="setAvatarTab('camera')" id="av-tab-camera" class="py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition">
+          <i data-lucide="camera" class="w-3.5 h-3.5"></i> Câmera
+        </button>
+        <button onclick="setAvatarTab('gallery')" id="av-tab-gallery" class="py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition">
+          <i data-lucide="image" class="w-3.5 h-3.5"></i> Galeria
+        </button>
+      </div>
+
+      <!-- Opção 1: Grade de Ícones Musicais Exclusivos -->
+      <div id="avatar-panel-icons" class="grid grid-cols-6 gap-2 pt-1"></div>
+
+      <!-- Opção 2: Câmera ao Vivo -->
+      <div id="avatar-panel-camera" class="hidden space-y-2 text-center">
+        <div class="relative w-40 h-40 mx-auto rounded-full overflow-hidden surface-elevated border border-theme">
+          <video id="camera-video" autoplay playsinline class="w-full h-full object-cover"></video>
+        </div>
+        <div class="flex justify-center gap-2">
+          <button onclick="captureCameraPhoto()" class="px-4 py-2 rounded-xl btn-accent text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="aperture" class="w-4 h-4"></i> Capturar Foto
+          </button>
+        </div>
+        <p id="camera-error-msg" class="text-xs text-red-400 hidden"></p>
+      </div>
+
+      <!-- Opção 3: Galeria / Arquivo -->
+      <div id="avatar-panel-gallery" class="hidden text-center py-3">
+        <input type="file" id="avatar-file-input" accept="image/*" class="hidden" onchange="handleAvatarFileUpload(event)" />
+        <button onclick="document.getElementById('avatar-file-input').click()" class="px-4 py-3 rounded-xl surface-elevated border border-theme text-xs font-bold flex items-center justify-center gap-2 mx-auto hover:opacity-90">
+          <i data-lucide="folder-open" class="w-4 h-4"></i> Escolher Foto da Galeria
+        </button>
+      </div>
+
+      <!-- Campos de Nome e Instrumento -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-theme">
+        <div>
+          <label class="text-[11px] font-bold uppercase text-dim block mb-1">Nome Artístico / Apelido *</label>
+          <input type="text" id="prof-name" placeholder="Ex: Tião Violeiro" class="w-full px-3 py-2 rounded-xl surface-secondary border border-theme text-sm focus:outline-none" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold uppercase text-dim block mb-1">Instrumento Principal</label>
+          <select id="prof-instrument" class="w-full px-3 py-2 rounded-xl surface-secondary border border-theme text-sm focus:outline-none">
+            <option value="Violão">Violão</option>
+            <option value="Viola Caipira (Cebolão E)">Viola Caipira (Cebolão E)</option>
+            <option value="Guitarra">Guitarra</option>
+            <option value="Ukulele">Ukulele</option>
+            <option value="Teclado / Piano">Teclado / Piano</option>
+          </select>
+        </div>
+      </div>
+
+      <button onclick="saveLocalProfile()" class="w-full py-3 rounded-xl btn-accent text-sm font-bold shadow-lg">
+        Salvar Perfil & Continuar
+      </button>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       TOAST / NOTIFICAÇÃO FLUTUANTE
+       ========================================================================== -->
+  <div id="toast-box" class="hidden fixed top-20 right-4 z-50 surface-card border border-theme px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+    <i data-lucide="check-circle" class="w-4 h-4" style="color: var(--accent-primary);"></i>
+    <span id="toast-message">Ação concluída!</span>
+  </div>
+
+  <!-- ==========================================================================
+       LÓGICA JAVASCRIPT COMPLETA (TEORIA MUSICAL, INTRO FIX, OCR, ÁUDIO & P2P)
+       ========================================================================== -->
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    /* ==========================================================================
+       1. CONSTANTES DE TEORIA MUSICAL & REGEX ROBUSTO PARA ACORDES
+       ========================================================================== */
+    const NOTES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const NOTES_FLAT  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const ALL_KEYS    = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const FLAT_PREF_KEYS = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm']);
+
+    // Regex de acorde musical completo (com extensões e baixo invertido)
+    const CHORD_TOKEN_REGEX = /^([A-G](?:#|b)?)(m7M|maj7|m7|m6|m9|m11|m13|m|min|dim|aug|sus4|sus2|sus|add9|add11|add|\d+|\([^)]+\))*(\/[A-G](?:#|b)?)?$/;
+
+    // Regex para varrer acordes em qualquer contexto (inclusive colados em (, |, -, [Intro])
+    const CHORD_GLOBAL_REGEX = /(^|[\s(|[\]-])([A-G](?:#|b)?(?:m7M|maj7|m7|m6|m9|m11|m13|m|min|dim|aug|sus4|sus2|sus|add9|add11|add|\d+|\([^)]+\))*(?:\/[A-G](?:#|b)?)?)(?=$|[\s)|[\]-])/g;
+
+    const MUSICAL_AVATARS = [
+      { id: 'violao', label: 'Violão', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12"><circle cx="32" cy="32" r="30" fill="#F59E0B" fill-opacity="0.18"/><path d="M44 12l8 8-4 4-3-3-9 9c2 4 1 9-3 13-5 5-13 5-18 0s-5-13 0-18c4-4 9-5 13-3l9-9-3-3 4-4z" fill="none" stroke="#F59E0B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="40" r="3" fill="#F59E0B"/></svg>` },
+      { id: 'viola', label: 'Viola Caipira', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12"><circle cx="32" cy="32" r="30" fill="#D97706" fill-opacity="0.2"/><path d="M22 48c-5-3-7-9-4-14 2-3 5-5 8-5 0-3 2-6 5-7l11-11 6 6-11 11c-1 3-4 5-7 5 0 3-2 6-5 8-5 3-11 1-14-4" fill="none" stroke="#EAB308" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="39" r="2.5" fill="#EAB308"/></svg>` },
+      { id: 'palheta', label: 'Palheta', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12"><circle cx="32" cy="32" r="30" fill="#3B82F6" fill-opacity="0.18"/><path d="M32 14c12 0 18 8 15 20-3 11-11 18-15 18s-12-7-15-18c-3-12 3-20 15-20z" fill="none" stroke="#3B82F6" stroke-width="3"/><path d="M25 28h14M28 34h8" stroke="#3B82F6" stroke-width="2.5" stroke-linecap="round"/></svg>` },
+      { id: 'nota', label: 'Harmonia', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12"><circle cx="32" cy="32" r="30" fill="#10B981" fill-opacity="0.18"/><path d="M26 44V20l18-4v24" fill="none" stroke="#10B981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="44" r="5" fill="#10B981"/><circle cx="39" cy="40" r="5" fill="#10B981"/></svg>` },
+      { id: 'amp', label: 'Valvulado', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12"><circle cx="32" cy="32" r="30" fill="#8B5CF6" fill-opacity="0.18"/><rect x="16" y="18" width="32" height="28" rx="4" fill="none" stroke="#8B5CF6" stroke-width="3"/><circle cx="32" cy="34" r="7" fill="none" stroke="#8B5CF6" stroke-width="2.5"/><circle cx="22" cy="23" r="1.5" fill="#8B5CF6"/><circle cx="27" cy="23" r="1.5" fill="#8B5CF6"/></svg>` },
+      { id: 'chapeu', label: 'Raiz', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12"><circle cx="32" cy="32" r="30" fill="#F43F5E" fill-opacity="0.18"/><path d="M12 38c8 4 32 4 40 0M21 38l3-15c2-3 14-3 16 0l3 15" fill="none" stroke="#F43F5E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>` }
+    ];
+
+    const DEFAULT_SONGS = [
+      {
+        id: 'song-saudade-terra',
+        title: 'Saudade da Minha Terra',
+        artist: 'Goiá & Belmonte',
+        style: 'Moda de Viola / Guarânia',
+        tuning: 'Violão ou Viola (Cebolão E)',
+        originalKey: 'E',
+        favorite: true,
+        content: `[Intro] (E  B7  E  A  E  B7  E)
+
+[Primeira Parte]
+E                              B7
+De que me adianta viver na cidade
+                                E
+Se a felicidade não me acompanhar
+             E7                 A
+Adeus, paulistinha do meu coração
+            B7                  E
+Lá pro meu sertão eu quero voltar
+
+[Refrão]
+            B7                  E
+Ver a madrugada quando a passarada
+            B7                  E
+Fazendo alvorada começa a cantar
+             E7                 A
+Com satisfação arreio o burrinho
+             B7                 E
+Cortando estradinha saio a galopar
+             A                  E
+E vou escutando o gado berrando
+            B7                  E
+Sabiá cantando no jequitibá`
+      },
+      {
+        id: 'song-anunciacao',
+        title: 'Anunciação',
+        artist: 'Alceu Valença',
+        style: 'MPB / Xote',
+        tuning: 'Afinação Padrão (EADGBE)',
+        originalKey: 'G',
+        favorite: false,
+        content: `[Intro] | G | Am | C | G | (2x)
+
+[Verso]
+G                       Am
+Na bruma leve das paixões que vêm de dentro
+C                          G
+Tu vens chegando pra brincar no meu quintal
+G                         Am
+No teu cavalo, peito nu, cabelo ao vento
+C                         G
+E o sol quarando nossas roupas no varal
+
+[Refrão]
+G             Am
+Tu vens, tu vens
+C                   G
+Eu já escuto os teus sinais
+G             Am
+Tu vens, tu vens
+C                   G
+Eu já escuto os teus sinais`
+      },
+      {
+        id: 'song-pagode-brasilia',
+        title: 'Pagode em Brasília',
+        artist: 'Tião Carreiro & Pardinho',
+        style: 'Pagode de Viola',
+        tuning: 'Viola Caipira (Cebolão em Mi)',
+        originalKey: 'E',
+        favorite: true,
+        content: `[Intro] E - B7 - E - A - B7 - E
+
+[Verso 1]
+E                                      B7
+Quem tem mulher que namora, quem tem burro empacador
+                                       E
+Quem tem a roça no mato me chame que jeito eu dou
+                E7                     A
+Eu tiro a roça do mato, sua lavoura melhora
+                  B7                   E
+E o burro empacador eu corto ele na espora
+                 B7                    E
+E a mulher namoradeira eu passo o couro e mando embora
+
+[Refrão]
+             B7                  E
+Tem muita gente que fala que o pagode acabou
+             B7                  E
+Mas o pagode não acaba, o pagodeiro chegou`
+      }
+    ];
+
+    /* ==========================================================================
+       2. DIAGRAMAS DE ACORDES (VIOLÃO, VIOLA CEBOLÃO E, UKULELE)
+       ========================================================================== */
+    const CHORD_SHAPES = {
+      violao: {
+        'C':   { frets: [-1, 3, 2, 0, 1, 0], notes: 'C - E - G' },
+        'C#':  { frets: [-1, 4, 6, 6, 6, 4], notes: 'C# - F - G#', baseFret: 4 },
+        'C#m': { frets: [-1, 4, 6, 6, 5, 4], notes: 'C# - E - G#', baseFret: 4 },
+        'Db':  { frets: [-1, 4, 6, 6, 6, 4], notes: 'Db - F - Ab', baseFret: 4 },
+        'D':   { frets: [-1, -1, 0, 2, 3, 2], notes: 'D - F# - A' },
+        'Dm':  { frets: [-1, -1, 0, 2, 3, 1], notes: 'D - F - A' },
+        'D7':  { frets: [-1, -1, 0, 2, 1, 2], notes: 'D - F# - A - C' },
+        'Eb':  { frets: [-1, 6, 8, 8, 8, 6], notes: 'Eb - G - Bb', baseFret: 6 },
+        'E':   { frets: [0, 2, 2, 1, 0, 0], notes: 'E - G# - B' },
+        'Em':  { frets: [0, 2, 2, 0, 0, 0], notes: 'E - G - B' },
+        'E7':  { frets: [0, 2, 0, 1, 0, 0], notes: 'E - G# - B - D' },
+        'F':   { frets: [1, 3, 3, 2, 1, 1], notes: 'F - A - C' },
+        'Fm':  { frets: [1, 3, 3, 1, 1, 1], notes: 'F - Ab - C' },
+        'F#':  { frets: [2, 4, 4, 3, 2, 2], notes: 'F# - A# - C#', baseFret: 2 },
+        'F#m': { frets: [2, 4, 4, 2, 2, 2], notes: 'F# - A - C#', baseFret: 2 },
+        'G':   { frets: [3, 2, 0, 0, 0, 3], notes: 'G - B - D' },
+        'Gm':  { frets: [3, 5, 5, 3, 3, 3], notes: 'G - Bb - D', baseFret: 3 },
+        'G7':  { frets: [3, 2, 0, 0, 0, 1], notes: 'G - B - D - F' },
+        'Ab':  { frets: [4, 6, 6, 5, 4, 4], notes: 'Ab - C - Eb', baseFret: 4 },
+        'A':   { frets: [-1, 0, 2, 2, 2, 0], notes: 'A - C# - E' },
+        'Am':  { frets: [-1, 0, 2, 2, 1, 0], notes: 'A - C - E' },
+        'A7':  { frets: [-1, 0, 2, 0, 2, 0], notes: 'A - C# - E - G' },
+        'Bb':  { frets: [-1, 1, 3, 3, 3, 1], notes: 'Bb - D - F' },
+        'B':   { frets: [-1, 2, 4, 4, 4, 2], notes: 'B - D# - F#', baseFret: 2 },
+        'Bm':  { frets: [-1, 2, 4, 4, 3, 2], notes: 'B - D - F#', baseFret: 2 },
+        'B7':  { frets: [-1, 2, 1, 2, 0, 2], notes: 'B - D# - F# - A' },
+        'Am7': { frets: [-1, 0, 2, 0, 1, 0], notes: 'A - C - E - G' },
+        'Dm7': { frets: [-1, -1, 0, 2, 1, 1], notes: 'D - F - A - C' },
+        'C7':  { frets: [-1, 3, 2, 3, 1, 0], notes: 'C - E - G - Bb' }
+      },
+      viola: {
+        'E':   { frets: [0, 0, 0, 0, 0], notes: 'Cebolão Solto (E - B - G# - E - B)' },
+        'B7':  { frets: [2, 0, 1, 2, 0], notes: 'B7 na Viola (F# - B - A - F# - B)' },
+        'A':   { frets: [0, 2, 1, 0, 2], notes: 'A na Viola (E - C# - A - E - C#)' },
+        'E7':  { frets: [0, 3, 0, 0, 3], notes: 'E7 na Viola (E - D - G# - E - D)' },
+        'C#m': { frets: [4, 2, 0, 4, 2], notes: 'C#m na Viola' },
+        'F#m': { frets: [2, 2, 2, 2, 2], notes: 'Pestana 2ª casa (F#m)' },
+        'G':   { frets: [3, 3, 3, 3, 3], notes: 'Pestana 3ª casa (G)' },
+        'C':   { frets: [3, 1, 1, 3, 1], notes: 'C na Viola (G - C - A - G - C)' },
+        'D':   { frets: [5, 3, 3, 5, 3], notes: 'D na Viola', baseFret: 3 },
+        'Am':  { frets: [0, 1, 2, 0, 1], notes: 'Am na Viola (E - C - A - E - C)' },
+        'Dm':  { frets: [1, 3, 2, 1, 3], notes: 'Dm na Viola (F - D - A - F - D)' },
+        'G7':  { frets: [3, 3, 3, 1, 3], notes: 'G7 na Viola (G - D - B - F - D)' },
+        'D7':  { frets: [2, 3, 1, 2, 1], notes: 'D7 na Viola (F# - D - A - F# - C)' },
+        'Bm':  { frets: [7, 7, 7, 7, 7], notes: 'Bm na Viola - pestana 7a casa (B - F# - D - B - F#)', baseFret: 7 },
+        'F#7': { frets: [0, 2, 2, 2, 2], notes: 'F#7 na Viola (E - C# - A# - F# - C#)' }
+      },
+      ukulele: {
+        'C':   { frets: [0, 0, 0, 3], notes: 'G - C - E - C' },
+        'G':   { frets: [0, 2, 3, 2], notes: 'G - D - G - B' },
+        'Am':  { frets: [2, 0, 0, 0], notes: 'A - C - E - A' },
+        'F':   { frets: [2, 0, 1, 0], notes: 'A - C - F - A' },
+        'E':   { frets: [4, 4, 4, 2], notes: 'B - E - G# - B', baseFret: 2 },
+        'B7':  { frets: [2, 3, 2, 2], notes: 'A - D# - F# - B', baseFret: 2 },
+        'A':   { frets: [2, 1, 0, 0], notes: 'A - C# - E - A' },
+        'D':   { frets: [2, 2, 2, 0], notes: 'A - D - F# - A' },
+        'Em':  { frets: [0, 4, 3, 2], notes: 'G - E - G - B', baseFret: 2 },
+        'Dm':  { frets: [2, 2, 1, 0], notes: 'A - D - F - A' },
+        'G7':  { frets: [0, 2, 1, 2], notes: 'G - D - F - B' },
+        'D7':  { frets: [2, 2, 2, 3], notes: 'A - D - F# - C' },
+        'Bm':  { frets: [4, 2, 2, 2], notes: 'B - D - F# - B', baseFret: 2 }
+      }
+    };
+
+    /* ==========================================================================
+       3. ESTADO GLOBAL DA APLICAÇÃO
+       ========================================================================== */
+    let state = {
+      theme: localStorage.getItem('cp_theme') || 'palco',
+      songs: JSON.parse(localStorage.getItem('cp_songs') || 'null') || DEFAULT_SONGS,
+      currentSongId: null,
+      targetKey: 'E',
+      capo: 0,
+      instrument: 'violao',
+      fontSize: 15,
+      showRomanDegrees: false,
+      showFretboard: false,
+      splitScreenFollower: false,
+      autoScrollActive: false,
+      scrollSpeed: 2,
+      scrollInterval: null,
+      wakeLock: null,
+      profile: JSON.parse(localStorage.getItem('cp_profile') || 'null'),
+      pendingActionAfterProfile: null,
+      tempAvatarType: 'icon',
+      tempAvatarValue: 'violao',
+      cameraStream: null,
+      editorLines: [],
+      pickerTarget: { lineIdx: 0, colIdx: 0 },
+      modalCurrentChord: 'E',
+      detectedPitchNote: null,
+      micStream: null,
+      micAnimFrame: null,
+      peer: null,
+      peerConnections: [],
+      roomCode: 'PALCO-' + Math.floor(100 + Math.random() * 899),
+      broadcastChannel: ('BroadcastChannel' in window) ? new BroadcastChannel('cifrapalco_roda') : null
+    };
+
+    state.currentSongId = state.songs[0].id;
+
+    /* ==========================================================================
+       4. MOTOR DE TRANSPOSIÇÃO CORRIGIDO (INCLUINDO [INTRO], PARÊNTESES E BARRAS)
+       ========================================================================== */
+    function noteToSemitone(note) {
+      const idxSharp = NOTES_SHARP.indexOf(note);
+      if (idxSharp !== -1) return idxSharp;
+      const idxFlat = NOTES_FLAT.indexOf(note);
+      return idxFlat !== -1 ? idxFlat : 0;
+    }
+
+    function semitoneToNote(semi, preferFlat = false) {
+      const normalized = ((semi % 12) + 12) % 12;
+      return preferFlat ? NOTES_FLAT[normalized] : NOTES_SHARP[normalized];
+    }
+
+    function transposeSingleChord(chordStr, semitones, preferFlat = false) {
+      if (!chordStr) return chordStr;
+      const parts = chordStr.split('/');
+      const mainPart = parts[0];
+      const bassPart = parts[1] || null;
+
+      const matchMain = mainPart.match(/^([A-G](?:#|b)?)(.*)$/);
+      if (!matchMain) return chordStr;
+
+      const root = matchMain[1];
+      const suffix = matchMain[2] || '';
+      const newRoot = semitoneToNote(noteToSemitone(root) + semitones, preferFlat);
+
+      let result = newRoot + suffix;
+      if (bassPart) {
+        const matchBass = bassPart.match(/^([A-G](?:#|b)?)(.*)$/);
+        if (matchBass) {
+          const newBass = semitoneToNote(noteToSemitone(matchBass[1]) + semitones, preferFlat);
+          result += '/' + newBass + (matchBass[2] || '');
+        }
+      }
+      return result;
+    }
+
+    /**
+     * Detecta se uma linha contém acordes (incluindo linhas de [Intro] com acordes,
+     * linhas com barras | E | B7 |, parênteses (E B7) ou hífens E - B7).
+     */
+    function isChordLine(line) {
+      const trimmed = line.trim();
+      if (!trimmed) return false;
+
+      // Remove tags estruturais como [Intro], [Solo], [Refrão] para avaliar o resto da linha
+      const withoutSectionTag = trimmed.replace(/^\[[^\]]+\]\s*/, '').trim();
+      if (!withoutSectionTag) return false; // Era apenas [Refrão] ou [Verso]
+
+      // Quebra por espaços, parênteses, barras e hífens isolados
+      const rawTokens = withoutSectionTag.split(/[\s()|\[\]]+/).filter(Boolean);
+      const musicalTokens = rawTokens.filter(t => t !== '-' && t !== '/' && !/^\d+x$/i.test(t) && !/^x\d+$/i.test(t));
+
+      if (musicalTokens.length === 0) return false;
+
+      let chordCount = 0;
+      for (const tok of musicalTokens) {
+        if (CHORD_TOKEN_REGEX.test(tok)) chordCount++;
+      }
+      return (chordCount / musicalTokens.length) >= 0.55;
+    }
+
+    /**
+     * Transpõe todos os acordes da linha mantendo intactos tags como [Intro],
+     * parênteses, barras e alinhamento espacial.
+     */
+    function transposeChordLinePreservingSpacing(line, semitones, preferFlat) {
+      // Protege o prefixo [Intro] / [Solo] caso exista na mesma linha
+      let prefix = '';
+      let body = line;
+      const tagMatch = line.match(/^(\s*\[[^\]]+\]\s*)(.*)$/);
+      if (tagMatch) {
+        prefix = tagMatch[1];
+        body = tagMatch[2];
+      }
+
+      const transposedBody = body.replace(CHORD_GLOBAL_REGEX, (fullMatch, leadingSep, chordToken) => {
+        return leadingSep + transposeSingleChord(chordToken, semitones, preferFlat);
+      });
+
+      return prefix + transposedBody;
+    }
+
+    /* ==========================================================================
+       5. RAIO-X HARMÔNICO (CONVERSÃO PARA GRAUS ROMANOS + REARMONIZAÇÃO)
+       ========================================================================== */
+    function chordToRomanDegree(chordStr, keyStr) {
+      const cleanKey = keyStr.replace('m', '');
+      const keySemi = noteToSemitone(cleanKey);
+
+      const parts = chordStr.split('/');
+      const mainPart = parts[0];
+      const match = mainPart.match(/^([A-G](?:#|b)?)(.*)$/);
+      if (!match) return chordStr;
+
+      const chordRootSemi = noteToSemitone(match[1]);
+      const suffix = match[2] || '';
+      const interval = ((chordRootSemi - keySemi) % 12 + 12) % 12;
+
+      const isMinorChord = /^m(?!aj)/.test(suffix);
+      const degreeMap = {
+        0: 'I', 1: 'bII', 2: 'II', 3: 'bIII', 4: 'III', 5: 'IV',
+        6: '#IV', 7: 'V', 8: 'bVI', 9: 'VI', 10: 'bVII', 11: 'VII'
+      };
+
+      let roman = degreeMap[interval] || 'I';
+      if (isMinorChord) roman = roman.toLowerCase();
+
+      // Mantém extensões relevantes (7, 7M, dim, sus4)
+      const extClean = suffix.replace(/^m(?!aj)/, '');
+      let result = roman + extClean;
+
+      if (parts[1]) {
+        const bassSemi = noteToSemitone(parts[1]);
+        const bassInt = ((bassSemi - keySemi) % 12 + 12) % 12;
+        result += '/' + (degreeMap[bassInt] || parts[1]);
+      }
+      return result;
+    }
+
+    function getHarmonicField(key) {
+      const isMinor = key.endsWith('m');
+      const rootClean = key.replace('m', '');
+      const rootSemi = noteToSemitone(rootClean);
+      const preferFlat = FLAT_PREF_KEYS.has(key);
+
+      if (!isMinor) {
+        const intervals = [0, 2, 4, 5, 7, 9, 11];
+        const suffixes  = ['', 'm', 'm', '', '7', 'm', 'm7(b5)'];
+        return intervals.map((step, i) => semitoneToNote(rootSemi + step, preferFlat) + suffixes[i]);
+      } else {
+        const intervals = [0, 2, 3, 5, 7, 8, 10];
+        const suffixes  = ['m', 'm7(b5)', '', 'm', 'm', '', '7'];
+        return intervals.map((step, i) => semitoneToNote(rootSemi + step, preferFlat) + suffixes[i]);
+      }
+    }
+
+    function renderReharmonizationPanel() {
+      const key = state.targetKey;
+      document.getElementById('xray-key-label').textContent = key;
+      const semi = noteToSemitone(key.replace('m', ''));
+      const flat = FLAT_PREF_KEYS.has(key);
+
+      const I = semitoneToNote(semi, flat);
+      const I7 = I + '7';
+      const third = semitoneToNote(semi + 4, flat);
+      const IV = semitoneToNote(semi + 5, flat);
+      const ivm = IV + 'm';
+      const V7 = semitoneToNote(semi + 7, flat) + '7';
+      const vi = semitoneToNote(semi + 9, flat) + 'm';
+      const subV7 = semitoneToNote(semi + 1, true) + '7';
+
+      const tips = [
+        {
+          title: 'Preparação para o IV Grau (Subdominante)',
+          desc: `Antes de cair no ${IV}, experimente usar ${I7}/${third} como baixo de passagem ascendente.`,
+          chords: [I, `${I7}/${third}`, IV]
+        },
+        {
+          title: 'Empréstimo Modal (Clima Nostálgico)',
+          desc: `Após o ${IV}, toque ${ivm} antes de voltar para ${I}. Muito usado em modas de viola e MPB.`,
+          chords: [IV, ivm, I]
+        },
+        {
+          title: 'SubV7 (Substituto Tritônico do V7)',
+          desc: `No lugar de ${V7} resolvendo em ${I}, experimente descer meio tom cromático com ${subV7}.`,
+          chords: [vi, subV7, I]
+        }
+      ];
+
+      const container = document.getElementById('reharmonization-suggestions');
+      container.innerHTML = tips.map((t, idx) => `
+        <div class="surface-secondary border border-theme rounded-xl p-3 flex flex-col justify-between gap-2">
+          <div>
+            <h4 class="font-bold text-xs text-main">${t.title}</h4>
+            <p class="text-[11px] text-sub mt-1 leading-relaxed">${t.desc}</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-theme">
+            <span class="font-cifra text-xs font-bold" style="color: var(--chord-color);">${t.chords.join(' → ')}</span>
+            <button onclick='playChordProgression(${JSON.stringify(t.chords)})' class="px-2.5 py-1 rounded-lg btn-accent text-[11px] flex items-center gap-1">
+              <i data-lucide="volume-2" class="w-3 h-3"></i> Ouvir
+            </button>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function toggleRomanDegrees() {
+      state.showRomanDegrees = !state.showRomanDegrees;
+      const btn = document.getElementById('btn-toggle-degrees');
+      const panel = document.getElementById('harmonic-xray-panel');
+
+      if (state.showRomanDegrees) {
+        btn.classList.add('btn-accent');
+        panel.classList.remove('hidden');
+        renderReharmonizationPanel();
+      } else {
+        btn.classList.remove('btn-accent');
+        panel.classList.add('hidden');
+      }
+      renderReader();
+      broadcastStateToFollowers();
+    }
+
+    /* ==========================================================================
+       6. MAPA DE ESCALA & PONTEIO NO BRAÇO (VIOLÃO, VIOLA CEBOLÃO E, UKULELE)
+       ========================================================================== */
+    function toggleFretboardPanel() {
+      state.showFretboard = !state.showFretboard;
+      const panel = document.getElementById('fretboard-scale-panel');
+      const btn = document.getElementById('btn-toggle-fretboard');
+      panel.classList.toggle('hidden', !state.showFretboard);
+      btn.classList.toggle('btn-accent', state.showFretboard);
+      if (state.showFretboard) renderFretboardScale();
+    }
+
+    function renderFretboardScale() {
+      const key = state.targetKey.replace('m', '');
+      document.getElementById('scale-key-label').textContent = state.targetKey;
+      const scaleType = document.getElementById('scale-type-selector').value;
+      const rootSemi = noteToSemitone(key);
+      const preferFlat = FLAT_PREF_KEYS.has(state.targetKey);
+
+      const scaleIntervals = {
+        major:      [0, 2, 4, 5, 7, 9, 11],
+        minor:      [0, 2, 3, 5, 7, 8, 10],
+        pentatonic: [0, 2, 4, 7, 9],
+        mixolydian: [0, 2, 4, 5, 7, 9, 10]
+      }[scaleType] || [0, 2, 4, 5, 7, 9, 11];
+
+      // Afinações da corda mais aguda (topo) para a mais grave (base) na tablatura/braço
+      const tunings = {
+        violao:  [
+          { name: 'e (1ª)', midi: 64 },
+          { name: 'B (2ª)', midi: 59 },
+          { name: 'G (3ª)', midi: 55 },
+          { name: 'D (4ª)', midi: 50 },
+          { name: 'A (5ª)', midi: 45 },
+          { name: 'E (6ª)', midi: 40 }
+        ],
+        viola:   [
+          { name: '1º Par (B)',  midi: 59 },
+          { name: '2º Par (E)',  midi: 52 },
+          { name: '3º Par (G#)', midi: 44 },
+          { name: '4º Par (B)',  midi: 47 },
+          { name: '5º Par (E)',  midi: 40 }
+        ],
+        ukulele: [
+          { name: 'A (1ª)', midi: 69 },
+          { name: 'E (2ª)', midi: 64 },
+          { name: 'C (3ª)', midi: 60 },
+          { name: 'G (4ª)', midi: 67 }
+        ]
+      };
+
+      const strings = tunings[state.instrument] || tunings.violao;
+      const numFrets = 12;
+      const leftMargin = 72;
+      const fretWidth = 54;
+      const stringHeight = 28;
+      const topMargin = 24;
+      const width = leftMargin + numFrets * fretWidth + 24;
+      const height = topMargin + (strings.length - 1) * stringHeight + 30;
+
+      let svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" class="select-none">`;
+
+      // Marcações de casas (3, 5, 7, 9, 12)
+      [3, 5, 7, 9, 12].forEach(f => {
+        const cx = leftMargin + (f - 0.5) * fretWidth;
+        svg += `<text x="${cx}" y="${height - 6}" text-anchor="middle" fill="currentColor" fill-opacity="0.55" font-size="11" font-family="JetBrains Mono" font-weight="bold">${f}</text>`;
+      });
+
+      // Trastes verticais
+      for (let f = 0; f <= numFrets; f++) {
+        const x = leftMargin + f * fretWidth;
+        const strokeW = f === 0 ? 4 : 1.5;
+        const opacity = f === 0 ? 0.85 : 0.3;
+        svg += `<line x1="${x}" y1="${topMargin}" x2="${x}" y2="${topMargin + (strings.length - 1) * stringHeight}" stroke="currentColor" stroke-opacity="${opacity}" stroke-width="${strokeW}"/>`;
+      }
+
+      // Cordas + Bolinhas das notas da escala
+      strings.forEach((st, sIdx) => {
+        const y = topMargin + sIdx * stringHeight;
+        svg += `<text x="6" y="${y + 4}" fill="currentColor" fill-opacity="0.75" font-size="11" font-family="JetBrains Mono" font-weight="bold">${st.name}</text>`;
+        svg += `<line x1="${leftMargin}" y1="${y}" x2="${leftMargin + numFrets * fretWidth}" y2="${y}" stroke="currentColor" stroke-opacity="0.4" stroke-width="${state.instrument === 'viola' ? 2.2 : 1.4}"/>`;
+
+        for (let f = 0; f <= numFrets; f++) {
+          const midiNote = st.midi + f;
+          const noteSemi = midiNote % 12;
+          const relInterval = ((noteSemi - rootSemi) % 12 + 12) % 12;
+
+          if (scaleIntervals.includes(relInterval)) {
+            const noteLabel = semitoneToNote(noteSemi, preferFlat);
+            const freq = 440 * Math.pow(2, (midiNote - 69) / 12);
+            const cx = f === 0 ? (leftMargin - 13) : (leftMargin + (f - 0.5) * fretWidth);
+
+            let fill = 'var(--bg-elevated)';
+            let textFill = 'var(--text-primary)';
+            let stroke = 'var(--border-color)';
+
+            if (relInterval === 0) {
+              fill = 'var(--chord-color)';
+              textFill = 'var(--accent-contrast)';
+              stroke = 'var(--chord-color)';
+            } else if (relInterval === 3 || relInterval === 4) {
+              fill = '#10B981';
+              textFill = '#052E16';
+              stroke = '#10B981';
+            } else if (relInterval === 7) {
+              fill = '#0EA5E9';
+              textFill = '#082F49';
+              stroke = '#0EA5E9';
+            }
+
+            svg += `
+              <g class="fret-note-dot" onclick="playSingleFrequency(${freq.toFixed(2)})">
+                <circle cx="${cx}" cy="${y}" r="10.5" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+                <text x="${cx}" y="${y + 3.5}" text-anchor="middle" fill="${textFill}" font-size="9.5" font-family="JetBrains Mono" font-weight="bold">${noteLabel}</text>
+              </g>
+            `;
+          }
+        }
+      });
+
+      svg += `</svg>`;
+      document.getElementById('fretboard-svg-wrapper').innerHTML = svg;
+    }
+
+    /* ==========================================================================
+       7. RENDERIZAÇÃO DO LEITOR DE CIFRAS & CONTROLES DE TOM
+       ========================================================================== */
+    function getCurrentSong() {
+      return state.songs.find(s => s.id === state.currentSongId) || state.songs[0];
+    }
+
+    function loadSongIntoReader(songId) {
+      state.currentSongId = songId;
+      const song = getCurrentSong();
+      state.targetKey = song.originalKey || 'E';
+      state.capo = 0;
+      document.getElementById('capo-selector').value = '0';
+      renderReader();
+      switchView('reader');
+      broadcastStateToFollowers();
+    }
+
+    function renderReader() {
+      const song = getCurrentSong();
+      if (!song) return;
+
+      document.getElementById('song-title').textContent = song.title;
+      document.getElementById('song-artist').textContent = song.artist || 'Artista Independente';
+      document.getElementById('song-badge-style').textContent = song.style || 'Cifra';
+      document.getElementById('song-badge-tuning').textContent = song.tuning || 'Afinação Padrão';
+      document.getElementById('original-key-label').textContent = song.originalKey;
+
+      const favBtn = document.getElementById('btn-fav-song');
+      favBtn.innerHTML = song.favorite
+        ? `<i data-lucide="heart" class="w-3.5 h-3.5 fill-rose-500 text-rose-500"></i> Favorita`
+        : `<i data-lucide="heart" class="w-3.5 h-3.5"></i> Favoritar`;
+
+      const keySel = document.getElementById('key-selector');
+      keySel.innerHTML = ALL_KEYS.map(k => `<option value="${k}" ${k === state.targetKey ? 'selected' : ''}>${k}</option>`).join('');
+
+      const origSemi = noteToSemitone(song.originalKey.replace('m', ''));
+      const targSemi = noteToSemitone(state.targetKey.replace('m', ''));
+      const semitoneDiff = targSemi - origSemi - state.capo;
+      const preferFlat = FLAT_PREF_KEYS.has(state.targetKey);
+
+      document.getElementById('capo-status').textContent = state.capo === 0
+        ? 'Sem capo (Casa 0)'
+        : `Capo na ${state.capo}ª casa (formas simplificadas)`;
+
+      const lines = song.content.split('\n');
+      const container = document.getElementById('cifra-render-container');
+      container.style.fontSize = `${state.fontSize}px`;
+
+      const uniqueChords = new Set();
+      let html = '';
+
+      lines.forEach(rawLine => {
+        const trimmed = rawLine.trim();
+        // Linha puramente de tag de seção (ex: [Refrão]) sem acordes na mesma linha
+        if (trimmed.startsWith('[') && trimmed.endsWith(']') && !isChordLine(rawLine)) {
+          html += `<div class="cifra-section-tag">${escapeHtml(trimmed.slice(1, -1))}</div>\n`;
+        } else if (isChordLine(rawLine)) {
+          const transposedLine = transposeChordLinePreservingSpacing(rawLine, semitoneDiff, preferFlat);
+
+          // Separa possível tag [Intro] no começo da linha
+          let prefixHtml = '';
+          let chordPart = transposedLine;
+          const tagMatch = transposedLine.match(/^(\s*\[[^\]]+\]\s*)(.*)$/);
+          if (tagMatch) {
+            prefixHtml = `<span class="cifra-section-tag mr-2">${escapeHtml(tagMatch[1].trim().slice(1, -1))}</span>`;
+            chordPart = tagMatch[2];
+          }
+
+          const tokenized = escapeHtml(chordPart).replace(CHORD_GLOBAL_REGEX, (full, sep, chord) => {
+            uniqueChords.add(chord);
+            if (state.showRomanDegrees) {
+              const degree = chordToRomanDegree(chord, state.targetKey);
+              return `${sep}<span class="degree-token" title="Acorde real: ${chord}" onclick="openChordModal('${chord}')">${degree}</span>`;
+            }
+            return `${sep}<span class="chord-token" onclick="openChordModal('${chord}')">${chord}</span>`;
+          });
+
+          html += `<div class="cifra-line-chords">${prefixHtml}${tokenized}</div>`;
+        } else {
+          html += `<div class="cifra-line-lyrics">${escapeHtml(rawLine) || '&nbsp;'}</div>`;
+        }
+      });
+
+      container.innerHTML = html;
+
+      // Atualiza barra de acordes únicos
+      const chordsBar = document.getElementById('song-chords-bar');
+      chordsBar.innerHTML = Array.from(uniqueChords).map(ch => {
+        const label = state.showRomanDegrees ? `${chordToRomanDegree(ch, state.targetKey)} (${ch})` : ch;
+        return `<button onclick="openChordModal('${ch}')" class="chord-token text-xs font-cifra">${label}</button>`;
+      }).join('') || '<span class="text-xs text-dim">Nenhum acorde detectado</span>';
+
+      // Atualiza painéis acoplados se estiverem abertos
+      if (state.showRomanDegrees) renderReharmonizationPanel();
+      if (state.showFretboard) renderFretboardScale();
+
+      // Atualiza espelho do seguidor (Modo Split-Screen Roda P2P)
+      if (state.splitScreenFollower) {
+        document.getElementById('mirror-song-title').textContent = song.title;
+        document.getElementById('mirror-key').textContent = state.targetKey;
+        document.getElementById('mirror-capo').textContent = state.capo === 0 ? 'Sem capo' : `${state.capo}ª casa`;
+        document.getElementById('mirror-cifra-container').innerHTML = html;
+      }
+
+      lucide.createIcons();
+    }
+
+    function setTargetKey(newKey) {
+      state.targetKey = newKey;
+      renderReader();
+      broadcastStateToFollowers();
+    }
+
+    function transposeBy(delta) {
+      const currentIdx = ALL_KEYS.indexOf(state.targetKey);
+      const nextIdx = (currentIdx + delta + ALL_KEYS.length) % ALL_KEYS.length;
+      state.targetKey = ALL_KEYS[nextIdx];
+      renderReader();
+      broadcastStateToFollowers();
+    }
+
+    function setCapo(fret) {
+      state.capo = fret;
+      renderReader();
+      broadcastStateToFollowers();
+    }
+
+    function changeFontSize(delta) {
+      state.fontSize = Math.min(24, Math.max(11, state.fontSize + delta));
+      document.getElementById('font-size-label').textContent = `${state.fontSize}px`;
+      document.getElementById('cifra-render-container').style.fontSize = `${state.fontSize}px`;
+    }
+
+    function toggleFavoriteCurrent() {
+      requireProfileThen(() => {
+        const song = getCurrentSong();
+        song.favorite = !song.favorite;
+        persistSongs();
+        renderReader();
+        showToast(song.favorite ? 'Adicionada aos favoritos!' : 'Removida dos favoritos.');
+      });
+    }
+
+    function nextSongInSetlist() {
+      const idx = state.songs.findIndex(s => s.id === state.currentSongId);
+      const next = state.songs[(idx + 1) % state.songs.length];
+      loadSongIntoReader(next.id);
+      showToast(`Tocando agora: ${next.title}`);
+    }
+
+    async function copyFormattedCifra() {
+      const song = getCurrentSong();
+      const text = `${song.title} - ${song.artist} (Tom: ${state.targetKey})\n\n${document.getElementById('cifra-render-container').innerText}`;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else { throw new Error('clipboard indisponivel'); }
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch {}
+        document.body.removeChild(ta);
+      }
+      showToast('Cifra copiada para a área de transferência!');
+    }
+
+    /* ==========================================================================
+       8. AUTO-SCROLL DE PALCO + SCREEN WAKE LOCK
+       ========================================================================== */
+    async function toggleAutoScroll() {
+      state.autoScrollActive = !state.autoScrollActive;
+      const btn = document.getElementById('btn-autoscroll');
+      const label = document.getElementById('autoscroll-label');
+
+      if (state.autoScrollActive) {
+        label.textContent = 'Pausar';
+        btn.classList.add('animate-pulse-soft');
+        state.scrollInterval = setInterval(() => {
+          window.scrollBy({ top: state.scrollSpeed * 0.7, behavior: 'auto' });
+        }, 45);
+        try {
+          if ('wakeLock' in navigator) {
+            state.wakeLock = await navigator.wakeLock.request('screen');
+          }
+        } catch {}
+      } else {
+        label.textContent = 'Rolar Cifra';
+        btn.classList.remove('animate-pulse-soft');
+        clearInterval(state.scrollInterval);
+        if (state.wakeLock) {
+          state.wakeLock.release().catch(() => {});
+          state.wakeLock = null;
+        }
+      }
+    }
+
+    document.addEventListener('visibilitychange', async () => {
+      if (!document.hidden && state.autoScrollActive && 'wakeLock' in navigator && !state.wakeLock) {
+        try { state.wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+      }
+    });
+
+    function changeScrollSpeed(delta) {
+      state.scrollSpeed = Math.min(10, Math.max(1, state.scrollSpeed + delta));
+      document.getElementById('scroll-speed-label').textContent = `${state.scrollSpeed}x`;
+    }
+
+    /* ==========================================================================
+       9. DIAGRAMAS DE ACORDES (SVG) + SINTETIZADOR WEB AUDIO API
+       ========================================================================== */
+    function setInstrument(inst) {
+      state.instrument = inst;
+      document.getElementById('instrument-selector').value = inst;
+      if (!document.getElementById('chord-modal').classList.contains('hidden')) {
+        openChordModal(state.modalCurrentChord);
+      }
+      if (state.showFretboard) renderFretboardScale();
+    }
+
+    function normalizeChordForDiagram(chordName) {
+      const withoutBass = chordName.split('/')[0];
+      const match = withoutBass.match(/^([A-G](?:#|b)?)(m7|m|7|maj7|sus4|dim)?/);
+      if (!match) return 'E';
+      return match[1] + (match[2] || '');
+    }
+
+    function openChordModal(chordName) {
+      state.modalCurrentChord = chordName;
+      const modal = document.getElementById('chord-modal');
+      modal.classList.remove('hidden');
+
+      document.getElementById('chord-modal-title').textContent = chordName;
+      const instNames = {
+        violao: 'Violão (Afinação Padrão)',
+        viola: 'Viola Caipira (Cebolão em Mi)',
+        ukulele: 'Ukulele (Afinação Padrão)'
+      };
+      document.getElementById('chord-modal-instrument').textContent = instNames[state.instrument];
+
+      ['violao', 'viola', 'ukulele'].forEach(i => {
+        const b = document.getElementById(`modal-inst-${i}`);
+        b.className = i === state.instrument
+          ? 'py-1.5 rounded-lg text-xs font-bold btn-accent transition'
+          : 'py-1.5 rounded-lg text-xs font-bold text-sub hover:text-main transition';
+      });
+
+      const lookup = normalizeChordForDiagram(chordName);
+      const bank = CHORD_SHAPES[state.instrument];
+      const shape = bank[lookup] || bank[lookup.replace(/7|maj7|sus4/, '')] || null;
+      if (!shape) {
+        document.getElementById('chord-notes-label').textContent = 'Shape nao cadastrado para este acorde/instrumento';
+        document.getElementById('chord-svg-container').innerHTML = '<p class="text-xs text-sub text-center py-6">Shape nao cadastrado.<br/>Toque em Ouvir para conferir o som.</p>';
+        lucide.createIcons();
+        return;
+      }
+      document.getElementById('chord-notes-label').textContent = shape.notes || `Acorde ${chordName}`;
+      document.getElementById('chord-svg-container').innerHTML = buildFretboardSVG(shape, state.instrument);
+      lucide.createIcons();
+    }
+
+    function closeChordModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('chord-modal').classList.add('hidden');
+    }
+
+    function buildFretboardSVG(shape, instrument) {
+      const numStrings = instrument === 'violao' ? 6 : (instrument === 'viola' ? 5 : 4);
+      const numFrets = 4;
+      const width = 180;
+      const height = 165;
+      const padX = 28;
+      const padY = 26;
+      const gridW = width - padX * 2;
+      const gridH = height - padY - 16;
+      const stringGap = gridW / (numStrings - 1);
+      const fretGap = gridH / numFrets;
+      const baseFret = shape.baseFret || 1;
+
+      let svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
+
+      if (baseFret === 1) {
+        svg += `<line x1="${padX}" y1="${padY}" x2="${width - padX}" y2="${padY}" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>`;
+      } else {
+        svg += `<text x="6" y="${padY + fretGap * 0.65}" fill="currentColor" font-size="11" font-weight="bold" font-family="JetBrains Mono">${baseFret}ª</text>`;
+      }
+
+      for (let f = 0; f <= numFrets; f++) {
+        const y = padY + f * fretGap;
+        svg += `<line x1="${padX}" y1="${y}" x2="${width - padX}" y2="${y}" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"/>`;
+      }
+
+      for (let s = 0; s < numStrings; s++) {
+        const x = padX + s * stringGap;
+        svg += `<line x1="${x}" y1="${padY}" x2="${x}" y2="${padY + gridH}" stroke="currentColor" stroke-opacity="0.5" stroke-width="${instrument === 'viola' ? 2.2 : 1.5}"/>`;
+
+        const fretVal = shape.frets[s] !== undefined ? shape.frets[s] : 0;
+        if (fretVal === -1) {
+          svg += `<text x="${x}" y="${padY - 8}" text-anchor="middle" fill="#EF4444" font-size="11" font-weight="bold">✕</text>`;
+        } else if (fretVal === 0) {
+          svg += `<circle cx="${x}" cy="${padY - 11}" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+        } else {
+          const relFret = baseFret > 1 ? (fretVal - baseFret + 1) : fretVal;
+          const cy = padY + (relFret - 0.5) * fretGap;
+          svg += `<circle cx="${x}" cy="${cy}" r="7.5" fill="var(--chord-color)"/>`;
+        }
+      }
+
+      svg += `</svg>`;
+      return svg;
+    }
+
+    function playSingleFrequency(freq) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + 1.1);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 1.15);
+      } catch {}
+    }
+
+    function playChordByName(chordInput, delayOffset = 0) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const chordName = normalizeChordForDiagram(chordInput);
+        const match = chordName.match(/^([A-G](?:#|b)?)(.*)$/);
+        const root = match ? match[1] : 'E';
+        const suffix = match ? match[2] : '';
+        const isDim = suffix.includes('dim');
+        const isSus4 = suffix.includes('sus4');
+        const isMinor = !isDim && /^m(?!aj)/.test(suffix);
+        const isMaj7 = suffix.includes('maj7');
+        const has7 = isMaj7 || /(^|[^a-z])7/.test(suffix) || suffix.includes('m7');
+        const third = isSus4 ? 5 : (isMinor || isDim ? 3 : 4);
+        const fifth = isDim ? 6 : 7;
+        const seventh = isMaj7 ? 11 : (has7 ? 10 : null);
+        const intervals = [0, third, fifth];
+        if (seventh !== null) intervals.push(seventh);
+        intervals.push(12 + third, 12 + fifth);
+
+        const rootSemi = noteToSemitone(root);
+        const baseFreq = 130.81 * Math.pow(2, rootSemi / 12);
+
+        intervals.forEach((semi, idx) => {
+          const freq = baseFreq * Math.pow(2, semi / 12);
+          const startTime = ctx.currentTime + delayOffset + idx * 0.055;
+
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, startTime);
+
+          gain.gain.setValueAtTime(0.001, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.16, startTime + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0008, startTime + 1.5);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(startTime);
+          osc.stop(startTime + 1.55);
+        });
+      } catch {}
+    }
+
+    function playCurrentModalChord() {
+      playChordByName(state.modalCurrentChord, 0);
+    }
+
+    function playChordProgression(chordsArr) {
+      chordsArr.forEach((ch, idx) => {
+        playChordByName(ch, idx * 0.75);
+      });
+    }
+
+    /* ==========================================================================
+       10. DETECTOR DE TOM PELO MICROFONE (AUTOCORRELAÇÃO WEB AUDIO API)
+       ========================================================================== */
+    function openPitchDetectorModal() {
+      document.getElementById('pitch-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closePitchDetectorModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      stopMicPitchDetection();
+      document.getElementById('pitch-modal').classList.add('hidden');
+    }
+
+    async function startMicPitchDetection() {
+      const freqEl = document.getElementById('pitch-freq-display');
+      try {
+        state.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioCtx();
+        const source = audioCtx.createMediaStreamSource(state.micStream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        source.connect(analyser);
+
+        const buffer = new Float32Array(analyser.fftSize);
+        freqEl.textContent = 'Ouvindo microfone... Cante ou toque uma nota!';
+
+        const detectLoop = () => {
+          analyser.getFloatTimeDomainData(buffer);
+          const freq = autoCorrelatePitch(buffer, audioCtx.sampleRate);
+          if (freq > 65 && freq < 1000) {
+            const midi = Math.round(12 * (Math.log(freq / 440) / Math.log(2))) + 69;
+            const noteName = NOTES_SHARP[((midi % 12) + 12) % 12];
+            state.detectedPitchNote = noteName;
+            document.getElementById('pitch-note-display').textContent = noteName;
+            freqEl.textContent = `${freq.toFixed(1)} Hz — Nota identificada`;
+            document.getElementById('pitch-stability-bar').style.width = '100%';
+            document.getElementById('btn-apply-pitch').disabled = false;
+          }
+          state.micAnimFrame = requestAnimationFrame(detectLoop);
+        };
+        detectLoop();
+      } catch {
+        freqEl.textContent = 'Microfone indisponível neste ambiente. Use os botões de simulação vocal abaixo!';
+      }
+    }
+
+    function stopMicPitchDetection() {
+      if (state.micAnimFrame) cancelAnimationFrame(state.micAnimFrame);
+      if (state.micStream) {
+        state.micStream.getTracks().forEach(t => t.stop());
+        state.micStream = null;
+      }
+    }
+
+    function autoCorrelatePitch(buf, sampleRate) {
+      let size = buf.length;
+      let rms = 0;
+      for (let i = 0; i < size; i++) rms += buf[i] * buf[i];
+      rms = Math.sqrt(rms / size);
+      if (rms < 0.015) return -1;
+
+      let r1 = 0, r2 = size - 1, thres = 0.2;
+      for (let i = 0; i < size / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+      for (let i = 1; i < size / 2; i++) if (Math.abs(buf[size - i]) < thres) { r2 = size - i; break; }
+
+      const trimmed = buf.slice(r1, r2);
+      size = trimmed.length;
+      const c = new Array(size).fill(0);
+      for (let i = 0; i < size; i++) {
+        for (let j = 0; j < size - i; j++) c[i] = c[i] + trimmed[j] * trimmed[j + i];
+      }
+
+      let d = 0;
+      while (c[d] > c[d + 1]) d++;
+      let maxval = -1, maxpos = -1;
+      for (let i = d; i < size; i++) {
+        if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+      }
+      return sampleRate / maxpos;
+    }
+
+    function simulateVocalNote(note, freq) {
+      state.detectedPitchNote = note;
+      document.getElementById('pitch-note-display').textContent = note;
+      document.getElementById('pitch-freq-display').textContent = `${freq.toFixed(1)} Hz — Nota vocal simulada`;
+      document.getElementById('pitch-stability-bar').style.width = '100%';
+      document.getElementById('btn-apply-pitch').disabled = false;
+      playSingleFrequency(freq);
+    }
+
+    function applyDetectedPitchToSong() {
+      if (!state.detectedPitchNote) return;
+      setTargetKey(state.detectedPitchNote);
+      closePitchDetectorModal();
+      showToast(`Cifra transposta para o tom da voz: ${state.detectedPitchNote}!`);
+    }
+
+    /* ==========================================================================
+       11. MODO "RODA & PALCO" P2P AO VIVO (WEBRTC PEERJS + SPLIT-SCREEN TESTE)
+       ========================================================================== */
+    function openRodaModal() {
+      document.getElementById('roda-modal').classList.remove('hidden');
+      document.getElementById('roda-room-code').textContent = state.roomCode;
+
+      const qrBox = document.getElementById('roda-qrcode-box');
+      qrBox.innerHTML = '';
+      if (window.QRCode) {
+        new QRCode(qrBox, {
+          text: `${window.location.href.split('#')[0]}#sala=${state.roomCode}`,
+          width: 96,
+          height: 96
+        });
+      }
+      initPeerHostIfNeeded();
+      lucide.createIcons();
+    }
+
+    function closeRodaModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('roda-modal').classList.add('hidden');
+    }
+
+    function setRodaTab(tab) {
+      document.getElementById('roda-panel-host').classList.toggle('hidden', tab !== 'host');
+      document.getElementById('roda-panel-join').classList.toggle('hidden', tab !== 'join');
+      document.getElementById('roda-tab-host').className = tab === 'host'
+        ? 'py-2 rounded-lg text-xs font-bold btn-accent'
+        : 'py-2 rounded-lg text-xs font-bold text-sub';
+      document.getElementById('roda-tab-join').className = tab === 'join'
+        ? 'py-2 rounded-lg text-xs font-bold btn-accent'
+        : 'py-2 rounded-lg text-xs font-bold text-sub';
+    }
+
+    function initPeerHostIfNeeded() {
+      if (state.peer || !window.Peer) return;
+      try {
+        state.peer = new Peer('cifrapalco-' + state.roomCode.toLowerCase());
+        state.peer.on('open', () => {
+          document.getElementById('roda-peer-status').textContent = 'Sala ativa! Aguardando músicos conectarem.';
+          document.getElementById('roda-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+        });
+        state.peer.on('connection', conn => {
+          state.peerConnections.push(conn);
+          conn.on('open', () => {
+            conn.send(buildSyncPayload());
+            showToast('Um músico entrou na sua Roda Ao Vivo!');
+          });
+        });
+      } catch {}
+    }
+
+    function connectAsFollower() {
+      const code = (document.getElementById('roda-join-input').value || '').trim().toLowerCase();
+      if (!code) return;
+      state.roomCode = code.toUpperCase();
+      if (window.Peer) {
+        const followerPeer = new Peer();
+        followerPeer.on('open', () => {
+          const conn = followerPeer.connect('cifrapalco-' + code);
+          conn.on('data', payload => applySyncedPayload(payload));
+          closeRodaModal();
+          showToast(`Conectado à sala ${code.toUpperCase()}!`);
+        });
+      }
+    }
+
+    function buildSyncPayload() {
+      return {
+        roomCode: state.roomCode,
+        song: getCurrentSong(),
+        targetKey: state.targetKey,
+        capo: state.capo,
+        instrument: state.instrument,
+        showRomanDegrees: state.showRomanDegrees
+      };
+    }
+
+    function broadcastStateToFollowers() {
+      const payload = buildSyncPayload();
+      state.peerConnections.forEach(conn => {
+        if (conn.open) conn.send(payload);
+      });
+      if (state.broadcastChannel) {
+        state.broadcastChannel.postMessage(payload);
+      }
+    }
+
+    function applySyncedPayload(payload) {
+      if (!payload || !payload.song) return;
+      if (payload.roomCode && payload.roomCode !== state.roomCode) return;
+      const exists = state.songs.find(s => s.id === payload.song.id);
+      if (!exists) state.songs.unshift(payload.song);
+      state.currentSongId = payload.song.id;
+      state.targetKey = payload.targetKey;
+      state.capo = payload.capo;
+      if (payload.instrument) {
+        state.instrument = payload.instrument;
+        const sel = document.getElementById('instrument-selector');
+        if (sel) sel.value = payload.instrument;
+      }
+      state.showRomanDegrees = payload.showRomanDegrees;
+      renderReader();
+    }
+
+    if (state.broadcastChannel) {
+      state.broadcastChannel.onmessage = ev => applySyncedPayload(ev.data);
+    }
+
+    function toggleSplitScreenFollower(active) {
+      state.splitScreenFollower = active;
+      const grid = document.getElementById('reader-split-grid');
+      const mirrorCard = document.getElementById('follower-mirror-card');
+      const dot = document.getElementById('roda-status-dot');
+
+      if (active) {
+        grid.className = 'grid grid-cols-1 lg:grid-cols-2 gap-4';
+        mirrorCard.classList.remove('hidden');
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+        renderReader();
+        showToast('Modo Split-Screen ativado! Mude o tom ou música para ver o seguidor acompanhar.');
+      } else {
+        grid.className = 'grid grid-cols-1 gap-4';
+        mirrorCard.classList.add('hidden');
+        dot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+      }
+    }
+
+    /* ==========================================================================
+       12. EDITOR "COLE & CIFRE" (MODO TEXTO E MODO CLIQUE NA SÍLABA)
+       ========================================================================== */
+    function initEditorKeys() {
+      const opts = ALL_KEYS.concat(['Am', 'Em', 'Dm', 'Bm', 'F#m']).map(k => `<option value="${k}">${k}</option>`).join('');
+      document.getElementById('ed-key').innerHTML = opts;
+      document.getElementById('ocr-song-key').innerHTML = opts;
+      updateEditorHarmonicField();
+    }
+
+    function updateEditorHarmonicField() {
+      const key = document.getElementById('ed-key').value || 'E';
+      document.getElementById('ed-harmonic-title').textContent = key;
+      const chords = getHarmonicField(key);
+      document.getElementById('ed-harmonic-chips').innerHTML = chords.map(c =>
+        `<span class="chord-token text-xs font-cifra">${c}</span>`
+      ).join('');
+    }
+
+    function setEditorStep(step) {
+      const rawDiv = document.getElementById('ed-step-raw');
+      const intDiv = document.getElementById('ed-step-interactive');
+      const tabRaw = document.getElementById('ed-tab-raw');
+      const tabInt = document.getElementById('ed-tab-interactive');
+
+      if (step === 'raw') {
+        rawDiv.classList.remove('hidden');
+        intDiv.classList.add('hidden');
+        tabRaw.className = 'px-3 py-1.5 rounded-lg text-xs font-bold btn-accent';
+        tabInt.className = 'px-3 py-1.5 rounded-lg text-xs font-bold surface-elevated border border-theme';
+      } else {
+        parseRawTextToInteractiveEditor();
+        rawDiv.classList.add('hidden');
+        intDiv.classList.remove('hidden');
+        tabInt.className = 'px-3 py-1.5 rounded-lg text-xs font-bold btn-accent';
+        tabRaw.className = 'px-3 py-1.5 rounded-lg text-xs font-bold surface-elevated border border-theme';
+      }
+    }
+
+    function parseRawTextToInteractiveEditor() {
+      const raw = document.getElementById('ed-raw-text').value || '';
+      const lines = raw.split('\n');
+      state.editorLines = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (isChordLine(line) && i + 1 < lines.length && !isChordLine(lines[i + 1])) {
+          state.editorLines.push({ chords: line, lyric: lines[i + 1] });
+          i++;
+        } else if (isChordLine(line)) {
+          state.editorLines.push({ chords: line, lyric: '' });
+        } else {
+          state.editorLines.push({ chords: '', lyric: line });
+        }
+      }
+      renderInteractiveEditorCanvas();
+    }
+
+    function renderInteractiveEditorCanvas() {
+      const canvas = document.getElementById('ed-interactive-canvas');
+      let html = '';
+
+      state.editorLines.forEach((pair, lineIdx) => {
+        const maxLen = Math.max(pair.lyric.length + 6, pair.chords.length + 4, 24);
+        const paddedChords = pair.chords.padEnd(maxLen, ' ');
+        const paddedLyric = pair.lyric.padEnd(maxLen, ' ');
+
+        let chordRowHtml = '<div class="min-h-[1.5em]">';
+        let col = 0;
+        while (col < maxLen) {
+          const sub = paddedChords.slice(col);
+          const match = sub.match(/^([A-G](?:#|b)?(?:m7M|maj7|m7|m6|m9|m11|m13|m|min|dim|aug|sus4|sus2|sus|add9|add11|add|\d+|\([^)]+\))*(?:\/[A-G](?:#|b)?)?)/);
+          if (match) {
+            const chord = match[1];
+            chordRowHtml += `<span class="chord-token text-xs" title="Clique para remover ${chord}" onclick="removeChordAt(${lineIdx}, ${col}, ${chord.length})">${chord}</span>`;
+            col += chord.length;
+          } else {
+            chordRowHtml += `<span class="editable-char inline-block w-[0.6em]" title="Inserir acorde aqui" onclick="openEditorPicker(${lineIdx}, ${col})">&nbsp;</span>`;
+            col++;
+          }
+        }
+        chordRowHtml += '</div>';
+
+        let lyricRowHtml = '<div class="mb-2 text-main">';
+        for (let c = 0; c < paddedLyric.length; c++) {
+          const ch = paddedLyric[c];
+          lyricRowHtml += `<span class="editable-char" onclick="openEditorPicker(${lineIdx}, ${c})">${escapeHtml(ch)}</span>`;
+        }
+        lyricRowHtml += '</div>';
+
+        html += chordRowHtml + lyricRowHtml;
+      });
+
+      canvas.innerHTML = html || '<p class="text-xs text-dim">Volte no passo 1 e cole a letra da música primeiro.</p>';
+    }
+
+    function openEditorPicker(lineIdx, colIdx) {
+      state.pickerTarget = { lineIdx, colIdx };
+      document.getElementById('picker-line-num').textContent = lineIdx + 1;
+      document.getElementById('picker-col-num').textContent = colIdx + 1;
+      document.getElementById('picker-custom-input').value = '';
+
+      const key = document.getElementById('ed-key').value || 'E';
+      const harmonic = getHarmonicField(key);
+      document.getElementById('picker-harmonic-grid').innerHTML = harmonic.map(c =>
+        `<button onclick="confirmEditorChord('${c}')" class="py-2 rounded-xl surface-secondary border border-theme font-cifra font-bold text-sm hover:opacity-80" style="color: var(--chord-color);">${c}</button>`
+      ).join('');
+
+      document.getElementById('editor-chord-picker').classList.remove('hidden');
+      setTimeout(() => document.getElementById('picker-custom-input').focus(), 50);
+    }
+
+    function closeEditorPicker(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('editor-chord-picker').classList.add('hidden');
+    }
+
+    function confirmEditorChord(chordStr) {
+      const clean = (chordStr || '').trim();
+      if (!clean) return;
+      const { lineIdx, colIdx } = state.pickerTarget;
+      const pair = state.editorLines[lineIdx];
+      let lineArr = pair.chords.padEnd(colIdx + clean.length + 2, ' ').split('');
+
+      for (let i = 0; i < clean.length; i++) {
+        lineArr[colIdx + i] = clean[i];
+      }
+      pair.chords = lineArr.join('').replace(/\s+$/, '');
+      syncInteractiveToRawTextarea();
+      renderInteractiveEditorCanvas();
+      closeEditorPicker();
+    }
+
+    function removeChordAt(lineIdx, colIdx, length) {
+      const pair = state.editorLines[lineIdx];
+      let arr = pair.chords.split('');
+      for (let i = 0; i < length; i++) {
+        if (arr[colIdx + i] !== undefined) arr[colIdx + i] = ' ';
+      }
+      pair.chords = arr.join('').replace(/\s+$/, '');
+      syncInteractiveToRawTextarea();
+      renderInteractiveEditorCanvas();
+    }
+
+    function syncInteractiveToRawTextarea() {
+      const out = [];
+      state.editorLines.forEach(p => {
+        if (p.chords.trim()) out.push(p.chords);
+        if (p.lyric !== undefined) out.push(p.lyric);
+      });
+      document.getElementById('ed-raw-text').value = out.join('\n');
+    }
+
+    function editCurrentSong() {
+      const song = getCurrentSong();
+      document.getElementById('ed-title').value = song.title;
+      document.getElementById('ed-artist').value = song.artist;
+      document.getElementById('ed-key').value = song.originalKey;
+      document.getElementById('ed-raw-text').value = song.content;
+      updateEditorHarmonicField();
+      setEditorStep('interactive');
+      switchView('editor');
+    }
+
+    function clearEditor() {
+      document.getElementById('ed-title').value = '';
+      document.getElementById('ed-artist').value = '';
+      document.getElementById('ed-raw-text').value = '';
+      setEditorStep('raw');
+    }
+
+    function saveFromEditor() {
+      const title = document.getElementById('ed-title').value.trim();
+      const artist = document.getElementById('ed-artist').value.trim() || 'Autor Desconhecido';
+      const originalKey = document.getElementById('ed-key').value || 'E';
+      const content = document.getElementById('ed-raw-text').value.trim();
+
+      if (!title || !content) {
+        showToast('Preencha o título e a letra/cifra antes de salvar.');
+        return;
+      }
+
+      requireProfileThen(() => {
+        const newSong = {
+          id: 'song-' + Date.now(),
+          title,
+          artist,
+          style: 'Cifra Personalizada',
+          tuning: 'Afinação Padrão',
+          originalKey,
+          favorite: false,
+          content
+        };
+        state.songs.unshift(newSong);
+        persistSongs();
+        updateRepertoireBadge();
+        loadSongIntoReader(newSong.id);
+        showToast('Cifra salva no seu repertório!');
+      });
+    }
+
+    /* ==========================================================================
+       13. DIGITALIZADOR DE PDF & IMAGEM (OCR MUSICAL CLIENT-SIDE)
+       ========================================================================== */
+    function loadSampleOcrDemo() {
+      document.getElementById('ocr-song-title').value = 'Trem do Pantanal';
+      document.getElementById('ocr-song-artist').value = 'Almir Sater & Paulo Simões';
+      document.getElementById('ocr-song-key').value = 'G';
+      document.getElementById('ocr-extracted-text').value = `[Intro] G  D/F#  Em  C  D7  G
+
+[Verso]
+G                 D/F#         Em
+Enquanto este velho trem atravessa o Pantanal
+C                 D7           G
+As estrelas do Cruzeiro fazem um sinal
+G                 D/F#         Em
+De que este melhor caminho pra quem é como eu
+C                 D7           G
+Mais um fugitivo da guerra`;
+      document.getElementById('ocr-result-box').classList.remove('hidden');
+      showToast('Exemplo digitalizado carregado! Clique em "Abrir no Palco & Salvar".');
+    }
+
+    async function handleOcrFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const progressBox = document.getElementById('ocr-progress-box');
+      const resultBox = document.getElementById('ocr-result-box');
+      progressBox.classList.remove('hidden');
+      resultBox.classList.add('hidden');
+
+      const baseTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+      document.getElementById('ocr-song-title').value = baseTitle;
+
+      try {
+        let extractedText = '';
+        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+          extractedText = await extractTextFromPDF(file);
+        } else {
+          extractedText = await extractTextFromImageOCR(file);
+        }
+
+        const detectedKey = detectLikelyKeyFromText(extractedText);
+        document.getElementById('ocr-song-key').value = detectedKey;
+        document.getElementById('ocr-extracted-text').value = extractedText;
+
+        progressBox.classList.add('hidden');
+        resultBox.classList.remove('hidden');
+        showToast('Arquivo digitalizado com sucesso!');
+      } catch (err) {
+        progressBox.classList.add('hidden');
+        showToast('Erro ao ler arquivo. Tente uma imagem mais nítida ou PDF com texto.');
+      }
+    }
+
+    function updateOcrProgress(pct, label) {
+      document.getElementById('ocr-progress-bar').style.width = `${pct}%`;
+      document.getElementById('ocr-percent-text').textContent = `${Math.round(pct)}%`;
+      if (label) document.getElementById('ocr-status-text').innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> ${label}`;
+      lucide.createIcons();
+    }
+
+    async function extractTextFromPDF(file) {
+      updateOcrProgress(20, 'Lendo páginas do PDF...');
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        updateOcrProgress(20 + (pageNum / pdf.numPages) * 70, `Extraindo linha a linha (Pág ${pageNum}/${pdf.numPages})...`);
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+
+        const rows = {};
+        content.items.forEach(item => {
+          const y = Math.round(item.transform[5] / 4) * 4;
+          if (!rows[y]) rows[y] = [];
+          rows[y].push({ x: item.transform[4], str: item.str });
+        });
+
+        const sortedY = Object.keys(rows).map(Number).sort((a, b) => b - a);
+        sortedY.forEach(y => {
+          const lineItems = rows[y].sort((a, b) => a.x - b.x);
+          let lineStr = '';
+          let lastX = 0;
+          lineItems.forEach((it, idx) => {
+            if (idx > 0) {
+              const gapSpaces = Math.max(1, Math.round((it.x - lastX) / 6));
+              lineStr += ' '.repeat(Math.min(gapSpaces, 20));
+            }
+            lineStr += it.str;
+            lastX = it.x + (it.str.length * 5.5);
+          });
+          fullText += lineStr + '\n';
+        });
+      }
+
+      updateOcrProgress(100, 'Concluído!');
+      return fullText.trim();
+    }
+
+    async function extractTextFromImageOCR(file) {
+      updateOcrProgress(15, 'Iniciando motor OCR óptico...');
+      const worker = await Tesseract.createWorker('por', 1, {
+        logger: m => {
+          if (m.status === 'recognizing text') {
+            updateOcrProgress(20 + m.progress * 75, 'Reconhecendo acordes e letras na imagem...');
+          }
+        }
+      });
+      const ret = await worker.recognize(file);
+      await worker.terminate();
+      updateOcrProgress(100, 'Concluído!');
+      return ret.data.text.trim();
+    }
+
+    function detectLikelyKeyFromText(text) {
+      const tokens = text.split(/[\s()|\[\]]+/);
+      for (const t of tokens) {
+        const match = t.match(/^([A-G](?:#|b)?m?)/);
+        if (match && ALL_KEYS.concat(['Am', 'Em', 'Dm', 'Bm', 'F#m']).includes(match[1])) {
+          return match[1];
+        }
+      }
+      return 'E';
+    }
+
+    function sendOcrToEditor() {
+      document.getElementById('ed-title').value = document.getElementById('ocr-song-title').value;
+      document.getElementById('ed-artist').value = document.getElementById('ocr-song-artist').value;
+      document.getElementById('ed-key').value = document.getElementById('ocr-song-key').value;
+      document.getElementById('ed-raw-text').value = document.getElementById('ocr-extracted-text').value;
+      updateEditorHarmonicField();
+      setEditorStep('interactive');
+      switchView('editor');
+    }
+
+    function openOcrDirectlyInReader() {
+      const title = document.getElementById('ocr-song-title').value.trim() || 'Cifra Importada';
+      const artist = document.getElementById('ocr-song-artist').value.trim() || 'Digitalizada';
+      const originalKey = document.getElementById('ocr-song-key').value || 'E';
+      const content = document.getElementById('ocr-extracted-text').value.trim();
+
+      requireProfileThen(() => {
+        const newSong = {
+          id: 'song-' + Date.now(),
+          title,
+          artist,
+          style: 'Importada (PDF/Foto)',
+          tuning: 'Afinação Padrão',
+          originalKey,
+          favorite: false,
+          content
+        };
+        state.songs.unshift(newSong);
+        persistSongs();
+        updateRepertoireBadge();
+        loadSongIntoReader(newSong.id);
+        showToast('Cifra digitalizada pronta para tocar!');
+      });
+    }
+
+    /* ==========================================================================
+       14. REPERTÓRIO & BACKUP PORTÁTIL (.JSON)
+       ========================================================================== */
+    function renderRepertoireList() {
+      const query = (document.getElementById('repertoire-search').value || '').toLowerCase();
+      const filtered = state.songs.filter(s =>
+        s.title.toLowerCase().includes(query) ||
+        (s.artist || '').toLowerCase().includes(query) ||
+        (s.originalKey || '').toLowerCase().includes(query)
+      );
+
+      const list = document.getElementById('repertoire-list');
+      list.innerHTML = filtered.map(s => `
+        <div class="surface-secondary border border-theme rounded-2xl p-4 flex items-center justify-between gap-3 hover:opacity-95 transition">
+          <div class="cursor-pointer flex-1 min-w-0" onclick="loadSongIntoReader('${s.id}')">
+            <div class="flex items-center gap-2">
+              <span class="font-cifra text-xs font-bold px-2 py-0.5 rounded" style="background: var(--chord-bg); color: var(--chord-color);">${s.originalKey}</span>
+              ${s.favorite ? '<span class="text-rose-500 text-xs">♥</span>' : ''}
+              <h3 class="font-bold text-sm sm:text-base truncate">${escapeHtml(s.title)}</h3>
+            </div>
+            <p class="text-xs text-sub truncate mt-0.5">${escapeHtml(s.artist || '')} • ${escapeHtml(s.style || 'Cifra')}</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="loadSongIntoReader('${s.id}')" class="px-3 py-1.5 rounded-xl btn-accent text-xs font-bold">Abrir</button>
+            ${state.songs.length > 1 ? `<button onclick="deleteSong('${s.id}')" class="p-2 rounded-xl surface-card border border-theme text-dim hover:text-red-400" title="Excluir"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+          </div>
+        </div>
+      `).join('') || '<p class="text-xs text-dim col-span-2 text-center py-6">Nenhuma música encontrada.</p>';
+
+      lucide.createIcons();
+    }
+
+    function deleteSong(id) {
+      const song = state.songs.find(s => s.id === id);
+      if (!confirm(`Excluir "${song ? song.title : id}" do repertorio?`)) return;
+      state.songs = state.songs.filter(s => s.id !== id);
+      if (state.currentSongId === id) state.currentSongId = state.songs[0].id;
+      persistSongs();
+      updateRepertoireBadge();
+      renderRepertoireList();
+      showToast('Música removida do repertório.');
+    }
+
+    function persistSongs() {
+      localStorage.setItem('cp_songs', JSON.stringify(state.songs));
+    }
+
+    function updateRepertoireBadge() {
+      document.getElementById('song-count-badge').textContent = state.songs.length;
+    }
+
+    function exportBackupJSON() {
+      const payload = {
+        app: 'CifraPalco Studio',
+        exportedAt: new Date().toISOString(),
+        profile: state.profile,
+        songs: state.songs
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cifrapalco-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup .json exportado com sucesso!');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!confirm('Restaurar este backup vai SUBSTITUIR todo o repertorio atual. Continuar?')) return;
+          if (Array.isArray(data.songs) && data.songs.length > 0) {
+            state.songs = data.songs;
+            persistSongs();
+            updateRepertoireBadge();
+            renderRepertoireList();
+          }
+          if (data.profile) {
+            state.profile = data.profile;
+            localStorage.setItem('cp_profile', JSON.stringify(state.profile));
+            updateHeaderProfileUI();
+          }
+          showToast('Backup restaurado com sucesso!');
+        } catch {
+          showToast('Arquivo de backup inválido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /* ==========================================================================
+       15. PERFIL LOCAL DO MÚSICO (ONBOARDING + CÂMERA, GALERIA E ÍCONES)
+       ========================================================================== */
+    function requireProfileThen(callback) {
+      if (state.profile) {
+        callback();
+      } else {
+        state.pendingActionAfterProfile = callback;
+        openProfileModal(false);
+      }
+    }
+
+    function openProfileModal(isEditing = false) {
+      const modal = document.getElementById('profile-modal');
+      modal.classList.remove('hidden');
+
+      document.getElementById('avatar-panel-icons').innerHTML = MUSICAL_AVATARS.map(av => `
+        <button onclick="selectMusicalIcon('${av.id}')" class="p-1.5 rounded-2xl surface-secondary border border-theme hover:opacity-85 flex flex-col items-center justify-center transition" title="${av.label}">
+          ${av.svg}
+        </button>
+      `).join('');
+
+      if (state.profile) {
+        document.getElementById('prof-name').value = state.profile.name || '';
+        document.getElementById('prof-instrument').value = state.profile.instrument || 'Violão';
+        state.tempAvatarType = state.profile.avatarType || 'icon';
+        state.tempAvatarValue = state.profile.avatarValue || 'violao';
+      } else {
+        state.tempAvatarType = 'icon';
+        state.tempAvatarValue = 'violao';
+      }
+
+      setAvatarTab('icons');
+      renderProfileAvatarPreview();
+      lucide.createIcons();
+    }
+
+    function closeProfileModal() {
+      stopCameraStream();
+      document.getElementById('profile-modal').classList.add('hidden');
+    }
+
+    function setAvatarTab(tab) {
+      ['icons', 'camera', 'gallery'].forEach(t => {
+        document.getElementById(`avatar-panel-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`av-tab-${t}`).className = t === tab
+          ? 'py-2 rounded-lg text-xs font-bold btn-accent flex items-center justify-center gap-1 transition'
+          : 'py-2 rounded-lg text-xs font-bold text-sub hover:text-main flex items-center justify-center gap-1 transition';
+      });
+
+      if (tab === 'camera') {
+        startCameraStream();
+      } else {
+        stopCameraStream();
+      }
+    }
+
+    function selectMusicalIcon(iconId) {
+      state.tempAvatarType = 'icon';
+      state.tempAvatarValue = iconId;
+      renderProfileAvatarPreview();
+    }
+
+    async function startCameraStream() {
+      const video = document.getElementById('camera-video');
+      const errEl = document.getElementById('camera-error-msg');
+      errEl.classList.add('hidden');
+      try {
+        state.cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 300, height: 300 } });
+        video.srcObject = state.cameraStream;
+      } catch {
+        errEl.textContent = 'Câmera indisponível neste navegador/iframe. Escolha uma foto da Galeria ou um Ícone Musical!';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function stopCameraStream() {
+      if (state.cameraStream) {
+        state.cameraStream.getTracks().forEach(t => t.stop());
+        state.cameraStream = null;
+      }
+    }
+
+    function captureCameraPhoto() {
+      const video = document.getElementById('camera-video');
+      if (!video.srcObject) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = 180;
+      canvas.height = 180;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, 180, 180);
+      state.tempAvatarType = 'image';
+      state.tempAvatarValue = canvas.toDataURL('image/jpeg', 0.8);
+      renderProfileAvatarPreview();
+      showToast('Foto capturada!');
+    }
+
+    function handleAvatarFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 180;
+          canvas.height = 180;
+          const ctx = canvas.getContext('2d');
+          const minDim = Math.min(img.width, img.height);
+          const sx = (img.width - minDim) / 2;
+          const sy = (img.height - minDim) / 2;
+          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, 180, 180);
+          state.tempAvatarType = 'image';
+          state.tempAvatarValue = canvas.toDataURL('image/jpeg', 0.8);
+          renderProfileAvatarPreview();
+          showToast('Imagem da galeria carregada!');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderProfileAvatarPreview() {
+      const preview = document.getElementById('profile-avatar-preview');
+      if (state.tempAvatarType === 'image') {
+        preview.innerHTML = `<img src="${state.tempAvatarValue}" alt="Avatar" class="w-full h-full object-cover" />`;
+      } else {
+        const av = MUSICAL_AVATARS.find(a => a.id === state.tempAvatarValue) || MUSICAL_AVATARS[0];
+        preview.innerHTML = av.svg;
+      }
+    }
+
+    function saveLocalProfile() {
+      const name = document.getElementById('prof-name').value.trim();
+      const instrument = document.getElementById('prof-instrument').value;
+      if (!name) {
+        showToast('Digite seu nome artístico ou apelido.');
+        return;
+      }
+
+      state.profile = {
+        name,
+        instrument,
+        avatarType: state.tempAvatarType,
+        avatarValue: state.tempAvatarValue
+      };
+      localStorage.setItem('cp_profile', JSON.stringify(state.profile));
+      updateHeaderProfileUI();
+      closeProfileModal();
+      showToast(`Bem-vindo ao palco, ${name}!`);
+
+      if (typeof state.pendingActionAfterProfile === 'function') {
+        const fn = state.pendingActionAfterProfile;
+        state.pendingActionAfterProfile = null;
+        fn();
+      }
+    }
+
+    function updateHeaderProfileUI() {
+      const nameEl = document.getElementById('header-username');
+      const avatarEl = document.getElementById('header-avatar');
+
+      if (!state.profile) {
+        nameEl.textContent = 'Criar Perfil';
+        return;
+      }
+
+      nameEl.textContent = state.profile.name;
+      if (state.profile.avatarType === 'image') {
+        avatarEl.innerHTML = `<img src="${state.profile.avatarValue}" class="w-full h-full object-cover" />`;
+      } else {
+        const av = MUSICAL_AVATARS.find(a => a.id === state.profile.avatarValue) || MUSICAL_AVATARS[0];
+        avatarEl.innerHTML = `<div class="scale-75">${av.svg}</div>`;
+      }
+    }
+
+    /* ==========================================================================
+       16. NAVEGAÇÃO, TEMAS E UTILITÁRIOS
+       ========================================================================== */
+    function setTheme(themeName) {
+      state.theme = themeName;
+      document.body.setAttribute('data-theme', themeName);
+      localStorage.setItem('cp_theme', themeName);
+
+      ['palco', 'caderno', 'viola'].forEach(t => {
+        const btn = document.getElementById(`theme-btn-${t}`);
+        btn.className = t === themeName
+          ? 'theme-btn px-2 py-1 rounded-lg text-xs font-bold btn-accent flex items-center gap-1 transition'
+          : 'theme-btn px-2 py-1 rounded-lg text-xs font-medium text-sub hover:text-main flex items-center gap-1 transition';
+      });
+    }
+
+    function switchView(viewName) {
+      ['reader', 'editor', 'ocr', 'repertoire'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== viewName);
+        const tab = document.getElementById(`nav-${v}`);
+        tab.className = v === viewName
+          ? 'nav-tab px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold btn-accent flex items-center gap-1.5 whitespace-nowrap transition'
+          : 'nav-tab px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-sub hover:text-main surface-card border border-theme flex items-center gap-1.5 whitespace-nowrap transition';
+      });
+
+      document.getElementById('stage-floating-bar').classList.toggle('hidden', viewName !== 'reader');
+      if (viewName === 'repertoire') renderRepertoireList();
+      lucide.createIcons();
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-message').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const salaMatch = (window.location.hash || '').match(/#sala=([A-Za-z0-9-]+)/);
+      if (salaMatch) {
+        const joinInput = document.getElementById('roda-join-input');
+        if (joinInput) joinInput.value = salaMatch[1].toUpperCase();
+      }
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      }
+      setTheme(state.theme);
+      initEditorKeys();
+      updateHeaderProfileUI();
+      updateRepertoireBadge();
+      renderReader();
+      switchView('reader');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
